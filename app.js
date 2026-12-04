@@ -203,8 +203,9 @@
     try { return (localStorage.getItem("acgnGacha.imgProxy") || "").trim(); } catch (e) { return ""; }
   }
   /* 墙内主机常常「连着但不响应」，等满就会拖死整页：
-     单源只等 2.5 秒；某个图床连挂 3 次就拉黑 30 分钟，之后连请求都不发。 */
-  const ART_T = 2500;
+     单源最多等 6 秒（图床首包本来就慢，给足时间）；真的报错才记账，
+     某个图床连挂 3 次就拉黑 30 分钟，之后连请求都不发。 */
+  const ART_T = 6000;
   const ART_DEAD_MS = 30 * 60000;
   function deadMap() {
     try { return JSON.parse(localStorage.getItem("acgnGacha.artDead") || "{}") || {}; } catch (e) { return {}; }
@@ -238,7 +239,8 @@
       if (done) return;
       if (i >= list.length) { done = true; if (onFail) onFail(); return; }
       const src = list[i++];
-      timer = setTimeout(() => { artMiss(src); next(); }, ART_T);
+      // 超时只是「这个源太慢」，不算它坏，不记账；真报错才 artMiss
+      timer = setTimeout(() => { next(); }, ART_T);
       img.src = src;
     };
     img.addEventListener("error", () => {

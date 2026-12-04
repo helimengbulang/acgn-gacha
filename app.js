@@ -201,7 +201,12 @@
        注意 tier 在 app.js:32 已经被 tierName() 转成字符串了（"N"/"R"/"SR"/"SSR"），
        这里不能写成 tier >= 2（字符串比数字永远是 false，会白烤一遍图）。 */
     const local = ((tier === "SR" || tier === "SSR") && px <= 360) ? ["t/" + id + ".webp?b=360"] : [];
-    return local.concat([
+    /* 全量烤图仓（acgn-img-a / -b / -c）：22 万张卡按 id%3 分三个仓库，由 GitHub Actions
+       直接连 bangumi 官方接口烤成 180px webp，和本站同一个主机 helimengbulang.github.io，
+       国内直连可用、且有正常的 HTTP 缓存 —— 网格小图先走它，命中就完全不用等图床。
+       仓库里没有的（还没烤到 / 该 id 无图）会立刻 404，error 里自动落到下一个源。 */
+    const baked = (px <= 200) ? ["https://helimengbulang.github.io/acgn-img-" + "abc".charAt(id % 3) + "/t/" + id + ".webp"] : [];
+    return baked.concat(local).concat([
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68",
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68&_r=" + rnd,
       "https://images.weserv.nl/?url=" + path + "&w=" + px + "&q=72",

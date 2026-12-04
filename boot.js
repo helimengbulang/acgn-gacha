@@ -1,6 +1,6 @@
-/* boot.js v8 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
+/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "8";
+  var APP_V = "9";
   var CH = [
     ["data/p01.js", 2335477],
     ["data/p02.js", 2269995],
@@ -28,7 +28,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var box = $("loading"), fill = $("ldfill"), pctEl = $("ldpct"),
       txtEl = $("ldtext"), btn = $("ldbtn");
-  var got = [], doneCount = 0;
+  var got = [], doneCount = 0, GC = [];   // GC 按分片下标装配（并发回来顺序不可靠，不能靠 push）
 
   function mb(n) { return (n / 1048576).toFixed(1); }
 
@@ -89,11 +89,16 @@
     function attempt() {
       var url = SRCS[si] + path;
       return loadFrom(url, size, i).then(function (text) {
+        var bucket = [], real = window.__GC;
+        window.__GC = { push: function (s) { bucket.push(s); } };  // 临时接管 __GC：分片按完成顺序回来，必须按 i 归位
         try {
-          (new Function(text))();                        // 分片是可执行脚本，跑一遍才会解码进 __GC
+          (new Function(text))();
         } catch (e) {
+          window.__GC = real || [];
           throw new Error("第 " + (i + 1) + " 块解析失败（" + (e && e.message ? e.message : e) + "）");
         }
+        window.__GC = real || [];
+        GC[i] = bucket.join("");
         got[i] = size;
         doneCount++;
         render();
@@ -119,8 +124,9 @@
   for (var w = 0; w < CONC; w++) jobs.push(worker());
 
   Promise.all(jobs).then(function () {
+    window.__BOOTDBG = { lens: GC.map(function (s) { return s ? s.length : 0; }), tail: GC.map(function (s) { return s ? s.slice(-12) : ""; }), head: GC.map(function (s) { return s ? s.slice(0, 12) : ""; }) };
     var data;
-    try { data = JSON.parse((window.__GC || []).join("")); }
+    try { data = JSON.parse(GC.join("")); }
     catch (e) { fail("数据解析失败：" + e.message); return; }
     if (!data || !data.cards || !data.cards.length) { fail("卡池数据为空，点下面重试"); return; }
     window.GACHA = data;

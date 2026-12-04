@@ -201,8 +201,26 @@
   function imgProxy() {
     try { return (localStorage.getItem("acgnGacha.imgProxy") || "").trim(); } catch (e) { return ""; }
   }
+  /* 墙内主机常常「连着但不响应」，等满就会拖死整页：
+     单源只等 2.5 秒；某个图床连挂 3 次就拉黑 30 分钟，之后连请求都不发。 */
+  const ART_T = 2500;
+  const ART_DEAD_MS = 30 * 60000;
+  function deadMap() {
+    try { return JSON.parse(localStorage.getItem("acgnGacha.artDead") || "{}") || {}; } catch (e) { return {}; }
+  }
+  function saveDead(m) { try { localStorage.setItem("acgnGacha.artDead", JSON.stringify(m)); } catch (e) {} }
+  function hostOf(u) { try { return new URL(u, location.href).host; } catch (e) { return String(u).slice(0, 24); } }
+  const artFails = {};
+  function artMiss(u) {
+    const h = hostOf(u);
+    artFails[h] = (artFails[h] || 0) + 1;
+    if (artFails[h] >= 3) { const m = deadMap(); m[h] = Date.now() + ART_DEAD_MS; saveDead(m); artFails[h] = 0; }
+  }
+  function artHit(u) { const h = hostOf(u); if (artFails[h]) delete artFails[h]; }
+  function artDead(u) { const t = deadMap()[hostOf(u)]; return !!(t && t > Date.now()); }
+
   function setArt(img, id, size, onFail) {
-    const list = artSrcs(id, size);
+    let list = artSrcs(id, size);
     const px = imgProxy();
     if (px) {
       const raw = "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size;
@@ -211,17 +229,23 @@
         : (/[=\/]$/.test(px) ? px + enc : px + "?url=" + enc);
       list.unshift(u);
     }
-    let i = 0, dead = false, timer = null;
+    list = list.filter(u => !artDead(u));
+    if (!list.length) { if (onFail) onFail(); return; }   // 全都拉黑过：直接出占位，不发请求
+    let i = 0, done = false, timer = null;
     const next = () => {
       clearTimeout(timer);
-      if (dead) return;
-      if (i >= list.length) { dead = true; if (onFail) onFail(); return; }
+      if (done) return;
+      if (i >= list.length) { done = true; if (onFail) onFail(); return; }
       const src = list[i++];
-      timer = setTimeout(next, 5000);   // 墙内主机常常「连上了但没响应」，5 秒不动就换下一个
+      timer = setTimeout(() => { artMiss(src); next(); }, ART_T);
       img.src = src;
     };
-    img.addEventListener("error", () => { if (!dead) next(); });
-    img.addEventListener("load", () => { clearTimeout(timer); dead = false; });
+    img.addEventListener("error", () => {
+      if (done) return;
+      artMiss(img.src);
+      next();
+    });
+    img.addEventListener("load", () => { clearTimeout(timer); done = true; artHit(img.src); });
     next();
   }
 

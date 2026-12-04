@@ -1,5 +1,5 @@
-/* sw.js —— 卡池分片与静态资源本地缓存：第二次打开不用再下 21.6 MB */
-var VER = "acgn-v14";
+﻿/* sw.js —— 卡池分片与静态资源本地缓存：第二次打开不用再下 21.6 MB */
+var VER = "acgn-v15";
 var PRECACHE = ["app.js", "style.css"];
 
 self.addEventListener("install", function (e) {

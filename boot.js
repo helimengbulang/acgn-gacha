@@ -1,6 +1,6 @@
-/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
+﻿/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "14";
+  var APP_V = "15";
   var CH = [
     ["data/p01.js", 2335477],
     ["data/p02.js", 2269995],

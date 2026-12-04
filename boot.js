@@ -1,4 +1,4 @@
-/* boot.js —— 分片加载 + 进度条，加载完才启动 app.js */
+﻿/* boot.js —— 分片加载 + 进度条，加载完才启动 app.js */
 (function () {
   var CH = [
     ["data/p01.js", 2335477],
@@ -48,6 +48,7 @@
       var xhr = new XMLHttpRequest();
       xhr.open("GET", path, true);
       xhr.responseType = "text";
+      xhr.timeout = 30000;              // 卡住的请求 30 秒判超时，交给上层重试
       var scale = 1, last = 0;
       xhr.onprogress = function (e) {
         if (!e.lengthComputable || !e.total) return;
@@ -60,6 +61,8 @@
         else reject(new Error("HTTP " + xhr.status));
       };
       xhr.onerror = function () { reject(new Error("网络中断")); };
+      xhr.ontimeout = function () { reject(new Error("超时")); };
+      xhr.onabort = function () { reject(new Error("已取消")); };
       xhr.send();
     });
   }
@@ -72,8 +75,8 @@
         render(doneBytes, i + 1);
         return text;
       }, function (err) {
-        if (++tries >= 3) throw new Error("第 " + (i + 1) + " 块加载失败（" + err.message + "）");
-        return new Promise(function (r) { setTimeout(r, 700); }).then(attempt);
+        if (++tries >= 4) throw new Error("第 " + (i + 1) + " 块加载失败（" + err.message + "）");
+        return new Promise(function (r) { setTimeout(r, 700 * tries); }).then(attempt);
       });
     }
     return attempt();
@@ -93,7 +96,7 @@
     render(TOTAL, CH.length);
 
     var s = document.createElement("script");
-    s.src = "app.js?v=5";
+    s.src = "app.js?v=6";
     s.onload = function () {
       if (!box) return;
       box.classList.add("gone");

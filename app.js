@@ -1,4 +1,4 @@
-/* ACGN抽抽卡 v2 */
+﻿/* ACGN抽抽卡 v2 */
 (function () {
   "use strict";
 
@@ -228,19 +228,8 @@
   function artHit(u) { const h = hostOf(u); if (artFails[h]) delete artFails[h]; }
   function artDead(u) { const t = deadMap()[hostOf(u)]; return !!(t && t > Date.now()); }
 
-  /* 同时只放 4 张图去下载：图床并发一高，每张都要排到后面（实测 12 张一起要 10~20 秒，
-     排队 4 张时每张 2~3 秒就回来），用户看到的第一张快得多。 */
-  const IMG_MAX = 4;
-  const imgQ = [];
-  let imgLive = 0;
-  function imgSlot(run) { imgQ.push(run); pumpImg(); }
-  function pumpImg() {
-    while (imgLive < IMG_MAX && imgQ.length) {
-      const run = imgQ.shift();
-      imgLive++;
-      run(() => { imgLive--; pumpImg(); });
-    }
-  }
+  /* 不再自己排队：浏览器对同一域名本来就有连接上限，自己再排一层反而会因为
+     后台标签页的定时器节流把整个队列卡死（实测整页图一张都不出）。 */
 
   function setArt(img, id, size, onFail, w) {
     let list = artSrcs(id, size, w);
@@ -254,9 +243,9 @@
     }
     list = list.filter(u => !artDead(u));
     if (!list.length) { if (onFail) onFail(); return; }   // 全都拉黑过：直接出占位，不发请求
-    imgSlot(release => {
+    (function () {
       let i = 0, done = false, failed = false, timer = null;
-      const end = () => { if (done) return; done = true; clearTimeout(timer); release(); };
+      const end = () => { if (done) return; done = true; clearTimeout(timer); };
       const next = () => {
         clearTimeout(timer);
         if (done) return;
@@ -269,7 +258,7 @@
       img.addEventListener("error", () => { if (done) return; artMiss(img.src); next(); });
       img.addEventListener("load", () => { artHit(img.src); img.classList.add("ok"); end(); });
       next();
-    });
+    })();
   }
 
   function cardEl(card, opts) {

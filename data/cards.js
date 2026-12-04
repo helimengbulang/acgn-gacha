@@ -1,0 +1,1 @@
+window.GACHA=JSON.parse(window.__GC.join(""));

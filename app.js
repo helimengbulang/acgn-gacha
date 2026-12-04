@@ -1,0 +1,572 @@
+/* ACGN抽抽卡 v2 */
+(function () {
+  "use strict";
+
+  const G = window.GACHA;
+  if (!G) {
+    document.body.insertAdjacentHTML("afterbegin",
+      '<div style="padding:24px;font:16px sans-serif">数据未生成：先跑 build.mjs</div>');
+    return;
+  }
+
+  /* ---------- 基础常量 ---------- */
+  const F = { id: 0, name: 1, cn: 2, tier: 3, pool: 4, poolRank: 5, collects: 6, globalRank: 7, work: 8, date: 9 };
+  const TIERS = ["N", "R", "SR", "SSR"];
+  const TR = { N: 0, R: 1, SR: 2, SSR: 3 };
+  const RATE = [0.80, 0.15, 0.045, 0.005];      // N R SR SSR
+  const MAXQ = 30, REGEN_MS = 60000;            // 基础 30 次，每分钟 +1
+  const BONUS = { N: 0, R: 1, SR: 3, SSR: 5 };   // 抽到返还次数
+  const FRAG = { N: 0.1, R: 1, SR: 10, SSR: 100 };
+  const KEY = "acgnGacha.v2", OLDKEY = "bgmGacha.v1";
+  const PER = 48;
+
+  const collator = new Intl.Collator("zh-Hans-CN", { numeric: true, sensitivity: "base" });
+
+  /* 卡池：none 并入 other；tier/pool 在数据里是下标数字，这里统一成字符串 */
+  const POOLS = G.pools || ["male", "female", "other", "none"];
+  const tierName = v => (typeof v === "number" ? TIERS[v] : v);
+  const poolName = v => (typeof v === "number" ? POOLS[v] : v);
+  const cards = G.cards.map(r => {
+    const p0 = poolName(r[F.pool]);
+    const pool = p0 === "none" ? "other" : p0;
+    return { id: r[F.id], name: r[F.name], cn: r[F.cn] || "", tier: tierName(r[F.tier]), pool,
+             poolRank: r[F.poolRank], collects: r[F.collects], globalRank: r[F.globalRank],
+             work: r[F.work] || "", date: r[F.date] || "" };
+  });
+  const byId = new Map(cards.map(c => [c.id, c]));
+  const byTier = { N: [], R: [], SR: [], SSR: [] };
+  cards.forEach(c => byTier[c.tier].push(c));
+  const TOTAL = cards.length;
+
+  /* ---------- 存档 ---------- */
+  let S = load();
+
+  function load() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+    if (!s) {
+      // 从 v1 迁移
+      try {
+        const old = JSON.parse(localStorage.getItem(OLDKEY) || "null");
+        if (old && old.c) {
+          s = { v: 2, pity: old.pity | 0, pulls: old.pulls | 0, quota: MAXQ,
+                lastTick: Date.now(), frags: 0, owned: {} , muted:false };
+          old.c.forEach(id => { s.owned[id] = { n: 1, t: 0 }; });
+        }
+      } catch (e) {}
+    }
+    if (!s) s = { v: 2, pity: 0, pulls: 0, quota: MAXQ, lastTick: Date.now(), frags: 0, owned: {}, muted: false };
+    s.owned = s.owned || {};
+    s.frags = s.frags || 0;
+    s.muted = !!s.muted;
+    if (typeof s.quota !== "number") s.quota = MAXQ;
+    if (!s.lastTick) s.lastTick = Date.now();
+    return s;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+  /* 恢复次数 */
+  function regen() {
+    const now = Date.now();
+    if (S.quota >= MAXQ) { S.lastTick = now; return; }
+    const gain = Math.floor((now - S.lastTick) / REGEN_MS);
+    if (gain > 0) {
+      S.quota = Math.min(MAXQ, S.quota + gain);
+      S.lastTick += gain * REGEN_MS;
+      if (S.quota >= MAXQ) S.lastTick = now;
+      save();
+    }
+  }
+
+  const ownedCount = () => Object.keys(S.owned).length;
+  const copies = id => (S.owned[id] ? S.owned[id].n : 0);
+
+  /* ---------- 音效 ---------- */
+  let AC = null, muted = S.muted;
+  function ac() {
+    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (AC && AC.state === "suspended") AC.resume();
+    return AC;
+  }
+  function tone(freq, start, dur, type, gain, sweepTo) {
+    const c = ac(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, c.currentTime + start);
+    if (sweepTo) o.frequency.exponentialRampToValueAtTime(sweepTo, c.currentTime + start + dur);
+    g.gain.setValueAtTime(0.0001, c.currentTime + start);
+    g.gain.exponentialRampToValueAtTime(gain, c.currentTime + start + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + start + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(c.currentTime + start); o.stop(c.currentTime + start + dur + 0.03);
+  }
+  function noise(start, dur, gain) {
+    const c = ac(); if (!c) return;
+    const n = Math.floor(c.sampleRate * dur);
+    const buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const g = c.createGain(); g.gain.value = gain;
+    const f = c.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 1200;
+    src.connect(f); f.connect(g); g.connect(c.destination);
+    src.start(c.currentTime + start);
+  }
+  function sfxNow(tier) {
+    if (tier === "N") { tone(720, 0, 0.09, "triangle", 0.10); noise(0, 0.05, 0.05); }
+    else if (tier === "R") {
+      tone(659, 0, 0.14, "triangle", 0.13); tone(988, 0.09, 0.18, "triangle", 0.11);
+      noise(0, 0.06, 0.05);
+    } else if (tier === "SR") {
+      [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.075, 0.22, "sine", 0.14));
+      tone(1568, 0.3, 0.4, "sine", 0.06);
+      noise(0, 0.08, 0.05);
+    } else {
+      [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.07, 0.26, "sine", 0.16));
+      [1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 0.3 + i * 0.06, 0.75, "sine", 0.09));
+      tone(261, 0.3, 0.85, "sawtooth", 0.05);
+      [0, 0.12, 0.24].forEach(t => noise(t, 0.16, 0.045));
+    }
+  }
+  /* 音效默认开：AudioContext 未解锁时先 resume 再放 */
+  function sfx(tier) {
+    if (muted) return;
+    const c = ac();
+    if (!c) return;
+    if (c.state === "running") { sfxNow(tier); return; }
+    c.resume().then(() => sfxNow(tier)).catch(() => {});
+  }
+
+  /* ---------- 工具 ---------- */
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  let toastT = null;
+  function toast(msg) {
+    const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 1900);
+  }
+  function flash() {
+    const f = $("#flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  }
+  function fmtDate(d) { return d && d.length >= 10 ? d.slice(0, 10) : "登场日未知"; }
+
+  /* ---------- 抽卡 ---------- */
+  function pickTier(minIdx) {
+    let r = Math.random(), acc = 0, idx = 0;
+    for (let i = 0; i < RATE.length; i++) { acc += RATE[i]; if (r <= acc) { idx = i; break; } idx = i; }
+    if (idx < minIdx) idx = minIdx;
+    return TIERS[idx];
+  }
+  function rollOne(minIdx) {
+    const tier = pickTier(minIdx || 0);
+    const pool = byTier[tier];
+    const card = pool[Math.floor(Math.random() * pool.length)];
+    return card;
+  }
+
+  function doPull(n) {
+    if (stage.open) return;
+    regen();
+    if (S.quota < n) { toast("可抽次数不够，等一下或拆卡换抽"); return; }
+    S.quota -= n;
+    S.pulls += n;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const minIdx = (n === 10 && i === 9) ? 1 : 0;   // 十连末位保底 R
+      const card = rollOne(minIdx);
+      const before = copies(card.id);
+      if (!S.owned[card.id]) S.owned[card.id] = { n: 1, t: Date.now() };
+      else S.owned[card.id].n++;
+      S.quota += BONUS[card.tier] || 0;               // 阶位返还次数
+      out.push({ card, isNew: before === 0, dup: before });
+    }
+    save();
+    stageStart(out);
+    renderStat();
+  }
+
+  function cardEl(card, opts) {
+    opts = opts || {};
+    const el = document.createElement("div");
+    el.className = "card t-" + card.tier;
+    const img = document.createElement("img");
+    img.src = "https://api.bgm.tv/v0/characters/" + card.id + "/image?type=medium";
+    img.loading = opts.eager ? "eager" : "lazy"; img.alt = card.name;
+    img.onerror = () => el.classList.add("noart");
+    const media = document.createElement("div");
+    media.className = "media";
+    media.appendChild(img);
+    const sil = document.createElement("div");
+    sil.className = "sil";
+    sil.textContent = (card.cn || card.name || "?").trim().charAt(0);
+    media.appendChild(sil);
+
+    const tier = document.createElement("div");
+    tier.className = "tier"; tier.textContent = card.tier;
+    media.appendChild(tier);
+    if (opts.isNew) {
+      const nt = document.createElement("div"); nt.className = "newtag"; nt.textContent = "NEW";
+      media.appendChild(nt);
+    }
+    if (opts.count && opts.count > 1) {
+      const c = document.createElement("div"); c.className = "count"; c.textContent = "×" + opts.count;
+      media.appendChild(c);
+    }
+    const info = document.createElement("div");
+    info.className = "info";
+    info.innerHTML =
+      '<div class="cname">' + esc(card.cn || card.name) + "</div>" +
+      '<div class="cwork">' + esc(card.work || "—") + "</div>" +
+      '<div class="cdate">' + fmtDate(card.date) + " 首次登场</div>";
+    el.appendChild(media); el.appendChild(info);
+    el.addEventListener("click", () => openModal(card));
+    return el;
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, m =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  /* ---------- 结果舞台：卡在画面中央翻开，逐张推进 ---------- */
+  const stage = { list: [], i: 0, open: false };
+
+  function stageCardEl(r) {
+    const wrap = document.createElement("div");
+    wrap.className = "flipcard big";
+    const flip = document.createElement("div"); flip.className = "flipper";
+    const back = document.createElement("div"); back.className = "face back";
+    const front = document.createElement("div"); front.className = "face front";
+    const inner = cardEl(r.card, { isNew: r.isNew, eager: true });
+    inner.style.border = "0"; inner.style.boxShadow = "none";
+    front.appendChild(inner);
+    flip.appendChild(back); flip.appendChild(front);
+    wrap.appendChild(flip);
+    return wrap;
+  }
+
+  /* SR / SSR 翻开特效：光柱 + 扩散环 + 迸散星屑 */
+  function revealFx(el, tier) {
+    if (tier !== "SR" && tier !== "SSR") return;
+    const key = tier.toLowerCase();
+    el.classList.add("reveal-" + key);
+    const fx = document.createElement("div");
+    fx.className = "fx fx-" + key;
+
+    const rays = document.createElement("div");
+    rays.className = "fx-rays";
+    fx.appendChild(rays);
+
+    const rings = tier === "SSR" ? 3 : 2;
+    for (let k = 0; k < rings; k++) {
+      const ring = document.createElement("div");
+      ring.className = "fx-ring";
+      ring.style.animationDelay = (k * 0.13).toFixed(2) + "s";
+      fx.appendChild(ring);
+    }
+
+    const n = tier === "SSR" ? 28 : 16;
+    for (let k = 0; k < n; k++) {
+      const s = document.createElement("i");
+      s.className = "fx-spark";
+      const ang = (k / n) * Math.PI * 2 + Math.random() * 0.6;
+      const dist = 80 + Math.random() * (tier === "SSR" ? 170 : 110);
+      s.style.setProperty("--tx", (Math.cos(ang) * dist).toFixed(1) + "px");
+      s.style.setProperty("--ty", (Math.sin(ang) * dist).toFixed(1) + "px");
+      s.style.animationDelay = (Math.random() * 0.14).toFixed(2) + "s";
+      const size = (tier === "SSR" ? 7 + Math.random() * 4 : 5 + Math.random() * 3);
+      s.style.width = s.style.height = size.toFixed(1) + "px";
+      fx.appendChild(s);
+    }
+
+    el.appendChild(fx);
+    setTimeout(() => { if (fx.parentNode) fx.remove(); }, 1700);
+  }
+
+  function stageShow() {
+    const r = stage.list[stage.i];
+    const host = $("#s-card");
+    if (!r) { stageClose(); return; }
+    host.innerHTML = "";
+    const el = stageCardEl(r);
+    host.appendChild(el);
+    $("#s-count").textContent = (stage.i + 1) + " / " + stage.list.length;
+    $("#s-hint").textContent = "正在翻开…";
+    setTimeout(() => {
+      if (!host.contains(el)) return;
+      if (!el.classList.contains("open")) {
+        el.classList.add("open");
+        revealFx(el, r.card.tier);
+        sfx(r.card.tier);
+        if (r.card.tier === "SSR") flash();
+      }
+      setTimeout(() => {
+        if (!host.contains(el)) return;
+        $("#s-hint").textContent = stage.i + 1 < stage.list.length
+          ? "点一下翻下一张 · 还剩 " + (stage.list.length - stage.i - 1) + " 张"
+          : "点一下收起";
+      }, 460);
+    }, 260);
+  }
+
+  function stageNext() {
+    if (!stage.open) return;
+    const r = stage.list[stage.i];
+    const el = $("#s-card .flipcard");
+    if (el && !el.classList.contains("open")) {
+      el.classList.add("open");
+      if (r) { revealFx(el, r.card.tier); sfx(r.card.tier); if (r.card.tier === "SSR") flash(); }
+      return;
+    }
+    stage.i++;
+    if (stage.i >= stage.list.length) { stageClose(); return; }
+    stageShow();
+  }
+
+  function stageClose() {
+    stage.open = false;
+    $("#stage").hidden = true;
+    $("#s-card").innerHTML = "";
+    renderGrid(stage.list);
+  }
+
+  function stageStart(list) {
+    stage.list = list;
+    stage.i = 0;
+    stage.open = true;
+    $("#stage").hidden = false;
+    stageShow();
+  }
+
+  /* 抽完之后的汇总网格 */
+  function renderGrid(list) {
+    const box = $("#result");
+    box.innerHTML = "";
+    list.forEach(r => {
+      const wrap = document.createElement("div");
+      wrap.className = "flipcard open";
+      const flip = document.createElement("div"); flip.className = "flipper";
+      const back = document.createElement("div"); back.className = "face back";
+      const front = document.createElement("div"); front.className = "face front";
+      const inner = cardEl(r.card, { isNew: r.isNew, eager: true });
+      inner.style.border = "0"; inner.style.boxShadow = "none";
+      inner.addEventListener("click", e => e.stopPropagation());
+      front.appendChild(inner);
+      flip.appendChild(back); flip.appendChild(front);
+      wrap.appendChild(flip);
+      wrap.addEventListener("click", () => openModal(r.card));
+      box.appendChild(wrap);
+    });
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  /* ---------- 图鉴 ---------- */
+  let page = 0;
+  let sortKey = "tier", sortDir = -1;   // -1 从高到低/新到旧
+  const filt = { ownedOnly: true, tier: "all", pool: "all", q: "" };
+
+  function currentList() {
+    let arr;
+    if (filt.ownedOnly) {
+      arr = Object.keys(S.owned).map(id => byId.get(+id)).filter(Boolean);
+    } else {
+      arr = cards;
+    }
+    if (filt.tier !== "all") arr = arr.filter(c => c.tier === filt.tier);
+    if (filt.pool !== "all") arr = arr.filter(c => c.pool === filt.pool);
+    const q = filt.q.trim().toLowerCase();
+    if (q) {
+      arr = arr.filter(c =>
+        c.name.toLowerCase().includes(q) ||
+        (c.cn && c.cn.toLowerCase().includes(q)) ||
+        (c.work && c.work.toLowerCase().includes(q)) ||
+        String(c.id) === q);
+    }
+    const owned = S.owned;
+    const got = c => (owned[c.id] ? owned[c.id].t : 0);
+    const cmp = {
+      tier: (a, b) => TR[a.tier] - TR[b.tier] || a.collects - b.collects || a.id - b.id,
+      date: (a, b) => String(a.date).localeCompare(String(b.date)) || a.id - b.id,
+      got: (a, b) => got(a) - got(b) || a.id - b.id,
+      work: (a, b) => collator.compare(a.work || "", b.work || "") || collator.compare(a.cn || a.name, b.cn || b.name),
+      name: (a, b) => collator.compare(a.cn || a.name, b.cn || b.name) || a.id - b.id
+    }[sortKey];
+    arr = arr.slice().sort((a, b) => sortDir * cmp(a, b) || collator.compare(a.cn || a.name, b.cn || b.name));
+    return arr;
+  }
+
+  function renderDex() {
+    const arr = currentList();
+    const pages = Math.max(1, Math.ceil(arr.length / PER));
+    if (page >= pages) page = pages - 1;
+    if (page < 0) page = 0;
+    const slice = arr.slice(page * PER, page * PER + PER);
+    const grid = $("#dexgrid");
+    grid.innerHTML = "";
+    slice.forEach(c => {
+      const el = cardEl(c, { count: copies(c.id) });
+      grid.appendChild(el);
+    });
+    if (!slice.length) {
+      grid.innerHTML = '<div class="hint" style="grid-column:1/-1;padding:20px 0">没有匹配的卡</div>';
+    }
+    $("#pageinfo").textContent = (page + 1) + " / " + pages;
+    $("#dexcount").textContent = "共 " + arr.length + " 张" + (filt.ownedOnly ? "（已收集）" : "（全部卡池）");
+    $("#prev").disabled = page <= 0;
+    $("#next").disabled = page >= pages - 1;
+  }
+
+  /* ---------- 弹层 ---------- */
+  function openModal(card) {
+    const n = copies(card.id);
+    const box = $("#modalbox");
+    box.innerHTML =
+      '<div class="media"><img src="https://api.bgm.tv/v0/characters/' + card.id + '/image?type=large" alt=""></div>' +
+      '<h3 class="t-' + card.tier + '"><span style="color:var(--t2)">' + esc(card.cn || card.name) + "</span></h3>" +
+      '<div class="mrow">' + esc(card.name) + (card.cn ? "" : "") + "<br>" +
+      esc(card.work || "—") + "　" + fmtDate(card.date) + "<br>" +
+      "收藏 " + card.collects + "　·　全站第 " + card.globalRank + " 名" +
+      (n ? "　·　持有 ×" + n : "　·　未持有") + "</div>" +
+      '<div class="row">' +
+      (n > 1 ? '<button class="btn small" id="mFrag">分解 1 张（+' + FRAG[card.tier] + ' 碎片）</button>' : "") +
+      (n > 1 ? '<button class="btn small" id="mGift">赠送给别人</button>' : "") +
+      '<button class="btn ghost small" id="mClose">关闭</button></div>' +
+      '<div id="mGiftBox"></div>';
+    $("#modal").hidden = false;
+
+    const close = () => { $("#modal").hidden = true; };
+    box.querySelector("#mClose").addEventListener("click", close);
+    const fb = box.querySelector("#mFrag");
+    if (fb) fb.addEventListener("click", () => {
+      S.owned[card.id].n--; S.frags += FRAG[card.tier];
+      if (S.owned[card.id].n <= 0) delete S.owned[card.id];
+      save(); renderStat(); renderDex(); close();
+      toast("分解完成，碎片 +" + FRAG[card.tier]);
+    });
+    const gb = box.querySelector("#mGift");
+    if (gb) gb.addEventListener("click", () => {
+      const code = btoa("G1:" + card.id + ":" + Date.now()).replace(/=+$/, "");
+      S.owned[card.id].n--;
+      if (S.owned[card.id].n <= 0) delete S.owned[card.id];
+      save(); renderStat(); renderDex();
+      const holder = box.querySelector("#mGiftBox");
+      holder.innerHTML =
+        '<p class="hint" style="margin:12px 0 6px">把这段码发给对方，他粘贴到「接收赠卡」就能收到。你这边的 1 张已扣除。</p>' +
+        '<textarea readonly>' + code + "</textarea>";
+      const ta = holder.querySelector("textarea");
+      ta.select();
+      try { document.execCommand("copy"); toast("赠卡码已复制"); } catch (e) {}
+    });
+  }
+  $("#modal").addEventListener("click", e => { if (e.target.id === "modal") $("#modal").hidden = true; });
+
+  /* ---------- 接收赠卡 ---------- */
+  function redeem(code) {
+    code = (code || "").trim();
+    if (!code) return;
+    let raw = "";
+    try { raw = atob(code.replace(/\s+/g, "") + "==".slice(0, (4 - code.length % 4) % 4)); } catch (e) { toast("赠卡码无效"); return; }
+    const m = /^G1:(\d+):/.exec(raw);
+    if (!m) { toast("赠卡码无效"); return; }
+    const id = +m[1];
+    const card = byId.get(id);
+    if (!card) { toast("这张卡不在卡池里"); return; }
+    if (!S.owned[id]) S.owned[id] = { n: 1, t: Date.now() };
+    else S.owned[id].n++;
+    save(); renderStat(); renderDex();
+    toast("收到「" + (card.cn || card.name) + "」×1");
+  }
+
+  /* ---------- 顶栏数据 ---------- */
+  function renderStat() {
+    $("#stat").textContent = "已收集 " + ownedCount() + " / " + TOTAL.toLocaleString();
+    $("#stat2").textContent = "累计 " + S.pulls + " 抽";
+    $("#stat3").textContent = "碎片 " + (Math.round(S.frags * 10) / 10);
+    $("#qnum").textContent = S.quota;
+    $("#qfill").style.width = Math.max(0, Math.min(100, (S.quota / MAXQ) * 100)) + "%";
+    $("#buy").disabled = S.frags < 100;
+    $("#draw1").disabled = S.quota < 1;
+    $("#draw10").disabled = S.quota < 10;
+  }
+
+  /* ---------- 事件 ---------- */
+  $$(".tab").forEach(t => t.addEventListener("click", () => {
+    $$(".tab").forEach(x => x.classList.toggle("on", x === t));
+    $$(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + t.dataset.view));
+    if (t.dataset.view === "dex") renderDex();
+  }));
+
+  $("#draw1").addEventListener("click", () => doPull(1));
+  $("#draw10").addEventListener("click", () => doPull(10));
+  $("#buy").addEventListener("click", () => {
+    if (S.frags < 100) return;
+    S.frags -= 100; S.quota += 1; save(); renderStat(); toast("碎片 -100，可抽 +1");
+  });
+  $("#mute").addEventListener("click", () => {
+    muted = !muted; S.muted = muted; save();
+    $("#mute").classList.toggle("off", muted);
+    $("#mute").textContent = muted ? "🔇" : "🔊";
+  });
+
+  $("#redeemBtn").addEventListener("click", () => { $("#redeemBox").hidden = false; $("#redeemInput").focus(); });
+  $("#redeemCancel").addEventListener("click", () => { $("#redeemBox").hidden = true; });
+  $("#redeemOk").addEventListener("click", () => {
+    redeem($("#redeemInput").value);
+    $("#redeemInput").value = ""; $("#redeemBox").hidden = true;
+  });
+
+  $("#search").addEventListener("input", e => { filt.q = e.target.value; page = 0; renderDex(); });
+  $("#sortby").addEventListener("change", e => { sortKey = e.target.value; page = 0; renderDex(); });
+  $("#dir").addEventListener("click", () => {
+    sortDir *= -1; $("#dir").textContent = sortDir < 0 ? "↓" : "↑"; page = 0; renderDex();
+  });
+  $("#prev").addEventListener("click", () => { page--; renderDex(); });
+  $("#next").addEventListener("click", () => { page++; renderDex(); });
+
+  $("#ownedOnly").addEventListener("click", () => {
+    filt.ownedOnly = !filt.ownedOnly;
+    $("#ownedOnly").classList.toggle("on", filt.ownedOnly);
+    page = 0; renderDex();
+  });
+  $$(".chip[data-tier]").forEach(b => b.addEventListener("click", () => {
+    filt.tier = b.dataset.tier;
+    $$(".chip[data-tier]").forEach(x => x.classList.toggle("ont", x === b));
+    page = 0; renderDex();
+  }));
+  $$(".chip[data-pool]").forEach(b => b.addEventListener("click", () => {
+    filt.pool = b.dataset.pool;
+    $$(".chip[data-pool]").forEach(x => x.classList.toggle("onp", x === b));
+    page = 0; renderDex();
+  }));
+
+  $("#stage").addEventListener("click", () => stageNext());
+  $("#s-skip").addEventListener("click", e => { e.stopPropagation(); stageClose(); });
+
+  document.addEventListener("keydown", e => {
+    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (stage.open) {
+      if (e.code === "Space" || e.code === "NumpadEnter" || e.code === "Enter" || e.code === "Escape") {
+        e.preventDefault();
+        if (e.code === "Escape") stageClose(); else stageNext();
+      }
+      return;
+    }
+    if (e.code === "Space" && $("#view-draw").classList.contains("on") && !typing) {
+      e.preventDefault(); doPull(1);
+    }
+  });
+
+  /* 首次交互解锁音频（浏览器要求用户手势后 AudioContext 才能出声） */
+  ["pointerdown", "keydown", "touchstart"].forEach(ev =>
+    document.addEventListener(ev, () => {
+      const c = ac(); if (c && c.state === "suspended") c.resume();
+    }, { passive: true }));
+
+  /* ---------- 定时 ---------- */
+  setInterval(() => { regen(); renderStat(); }, 1000);
+
+  /* ---------- 启动 ---------- */
+  $("#mute").classList.toggle("off", muted);
+  $("#mute").textContent = muted ? "🔇" : "🔊";
+  renderStat();
+  renderDex();
+})();

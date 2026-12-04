@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACGN抽抽卡</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">ACGN <span>抽抽卡</span></div>
+  <nav class="tabs">
+    <button class="tab on" data-view="draw">抽卡</button>
+    <button class="tab" data-view="dex">图鉴</button>
+  </nav>
+  <div class="stat">
+    <span id="stat">已收集 0 / 221,445</span>
+    <span class="dot">·</span>
+    <span id="stat2">累计 0 抽</span>
+    <span class="dot">·</span>
+    <span id="stat3">碎片 0</span>
+    <button id="mute" class="mini" title="音效开关">🔊</button>
+  </div>
+</header>
+
+<main>
+  <!-- 抽卡 -->
+  <section id="view-draw" class="view on">
+    <div class="quota">
+      <div class="qhead">
+        <span>可抽 <b id="qnum">30</b> 次</span>
+        <span class="hint" id="qhint">每分钟恢复 1 次 · 上限 30</span>
+      </div>
+      <div class="qbar"><i id="qfill"></i></div>
+    </div>
+
+    <div class="actions">
+      <button id="draw1" class="btn">抽 1 次</button>
+      <button id="draw10" class="btn alt">抽 10 次</button>
+      <button id="buy" class="btn ghost">100 碎片换 1 抽</button>
+      <button id="redeemBtn" class="btn ghost">接收赠卡</button>
+    </div>
+
+    <div class="rates">N 80% · R 15% · SR 4.5% · SSR 0.5%　｜　R +1 次 / SR +3 次 / SSR +5 次</div>
+
+    <div id="result" class="grid results"></div>
+
+    <div class="redeem" id="redeemBox" hidden>
+      <p class="hint">把别人给你的赠卡码粘进来，领取后那张卡会进你的图鉴。</p>
+      <textarea id="redeemInput" placeholder="赠卡码"></textarea>
+      <div class="row">
+        <button id="redeemOk" class="btn">领取</button>
+        <button id="redeemCancel" class="btn ghost">关闭</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 图鉴 -->
+  <section id="view-dex" class="view">
+    <div class="bar">
+      <input id="search" class="search" type="search" placeholder="搜角色名 / 中文名 / 作品">
+      <select id="sortby" class="sel">
+        <option value="tier">按阶位</option>
+        <option value="date">按登场时间</option>
+        <option value="got">按抽出时间</option>
+        <option value="work">按作品名</option>
+        <option value="name">按角色名</option>
+      </select>
+      <button id="dir" class="btn ghost small" title="切换方向">↓</button>
+      <button id="prev" class="btn ghost small">上一页</button>
+      <span id="pageinfo" class="pginfo">— / —</span>
+      <button id="next" class="btn ghost small">下一页</button>
+    </div>
+
+    <div class="bar">
+      <button id="ownedOnly" class="chip on">已收集</button>
+      <span class="sep">阶位</span>
+      <button class="chip ont" data-tier="all">全部</button>
+      <button class="chip" data-tier="SSR">SSR</button>
+      <button class="chip" data-tier="SR">SR</button>
+      <button class="chip" data-tier="R">R</button>
+      <button class="chip" data-tier="N">N</button>
+      <span class="sep">池</span>
+      <button class="chip onp" data-pool="all">全部</button>
+      <button class="chip" data-pool="male">男池</button>
+      <button class="chip" data-pool="female">女池</button>
+      <button class="chip" data-pool="other">其他</button>
+    </div>
+
+    <div id="dexgrid" class="grid"></div>
+    <div id="dexcount" class="hint center"></div>
+  </section>
+</main>
+
+<div id="stage" hidden>
+  <div class="stage-inner">
+    <div class="stage-head"><b id="s-count">1 / 1</b><span id="s-hint">正在翻开…</span></div>
+    <div id="s-card"></div>
+    <button id="s-skip" class="btn ghost small">全部翻开</button>
+  </div>
+</div>
+
+<div id="flash"></div>
+
+<div id="modal" hidden>
+  <div id="modalbox"></div>
+</div>
+
+<div id="toast"></div>
+
+<script src="data/p01.js"></script>
+<script src="data/p02.js"></script>
+<script src="data/p03.js"></script>
+<script src="data/p04.js"></script>
+<script src="data/p05.js"></script>
+<script src="data/p06.js"></script>
+<script src="data/p07.js"></script>
+<script src="data/p08.js"></script>
+<script src="data/p09.js"></script>
+<script src="data/p10.js"></script>
+<script src="data/cards.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

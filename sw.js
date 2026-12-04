@@ -1,7 +1,7 @@
-/* sw.js —— 卡池分片 + 静态资源 + 卡图 本地缓存
+﻿/* sw.js —— 卡池分片 + 静态资源 + 卡图 本地缓存
    1) 第二次打开不用再下 21.6 MB 分片
    2) 看过的卡图不再重复下载（墙内图床慢/断时这是最省的） */
-var VER = "acgn-v16";
+var VER = "acgn-v17";
 var IMG = VER + "-img";
 var IMG_MAX = 1500; // 最多留 1500 张，超了清最旧的
 
@@ -32,7 +32,8 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET") return;
   var url = new URL(req.url);
 
-  /* ---- 卡图：任何图床都缓存（cache-first，后台不刷） ---- */
+  /* ---- 卡图：任何图床都缓存（cache-first，后台不刷）
+     只缓存真正的 200 + image/*，绝不把挂死/错误响应写进缓存（会留下永久坏图） ---- */
   var isImg = req.destination === "image" ||
     /\.(jpg|jpeg|png|webp|gif)$/i.test(url.pathname) ||
     /(^|\.)(wsrv\.nl|weserv\.nl)$/.test(url.hostname) ||
@@ -43,7 +44,8 @@ self.addEventListener("fetch", function (e) {
         return c.match(req).then(function (hit) {
           if (hit) return hit;
           return fetch(req).then(function (res) {
-            if (res && (res.ok || res.type === "opaque")) {
+            var ct = (res && res.headers.get("content-type")) || "";
+            if (res && res.status === 200 && ct.indexOf("image/") === 0) {
               c.put(req, res.clone()).then(function () { return trimImg(c); }).catch(function () {});
             }
             return res;

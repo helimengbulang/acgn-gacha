@@ -190,10 +190,11 @@
   function artSrcs(id, size) {
     const path = "api.bgm.tv%2Fv0%2Fcharacters%2F" + id + "%2Fimage%3Ftype%3D" + size;
     const w = size === "large" ? 450 : 300;      // 网格/大卡用 300，详情弹层用 450，省流量
+    // 顺序：先走图床（墙内唯一可能通的路），官方接口放最后兜底
     return [
-      "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size,
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + w + "&q=72",
-      "https://images.weserv.nl/?url=" + path + "&w=" + w + "&q=75"
+      "https://images.weserv.nl/?url=" + path + "&w=" + w + "&q=75",
+      "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size
     ];
   }
   // 自填图片反代：localStorage 里存一个模板，{url} 会被换成编码后的原图地址

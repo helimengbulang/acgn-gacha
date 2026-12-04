@@ -196,17 +196,33 @@
       "https://images.weserv.nl/?url=" + path + "&w=" + w + "&q=75"
     ];
   }
+  // 自填图片反代：localStorage 里存一个模板，{url} 会被换成编码后的原图地址
+  // 例：https://你的worker.workers.dev/?url={url}
+  function imgProxy() {
+    try { return (localStorage.getItem("acgnGacha.imgProxy") || "").trim(); } catch (e) { return ""; }
+  }
   function setArt(img, id, size, onFail) {
     const list = artSrcs(id, size);
-    let i = 0, dead = false;
-    img.addEventListener("error", () => {
+    const px = imgProxy();
+    if (px) {
+      const raw = "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size;
+      const enc = encodeURIComponent(raw);
+      const u = px.indexOf("{url}") >= 0 ? px.replace("{url}", enc)
+        : (/[=\/]$/.test(px) ? px + enc : px + "?url=" + enc);
+      list.unshift(u);
+    }
+    let i = 0, dead = false, timer = null;
+    const next = () => {
+      clearTimeout(timer);
       if (dead) return;
-      if (i < list.length) { img.src = list[i++]; return; }
-      dead = true;
-      if (onFail) onFail();
-    });
-    img.addEventListener("load", () => { dead = false; });
-    img.src = list[i++];
+      if (i >= list.length) { dead = true; if (onFail) onFail(); return; }
+      const src = list[i++];
+      timer = setTimeout(next, 5000);   // 墙内主机常常「连上了但没响应」，5 秒不动就换下一个
+      img.src = src;
+    };
+    img.addEventListener("error", () => { if (!dead) next(); });
+    img.addEventListener("load", () => { clearTimeout(timer); dead = false; });
+    next();
   }
 
   function cardEl(card, opts) {

@@ -1,6 +1,6 @@
 /* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "13";
+  var APP_V = "14";
   var CH = [
     ["data/p01.js", 2335477],
     ["data/p02.js", 2269995],
@@ -13,14 +13,16 @@
     ["data/p09.js", 2348560],
     ["data/p10.js", 1230564]
   ];
-  // 源：jsDelivr 主站 → fastly 镜像 → 相对路径（GitHub Pages 本体）
+  // 源顺序按「国内直连实测」排：cdn.jsdelivr.net 国内 DNS 污染 0/3 打不开，已剔除
   var SRCS = [
-    "https://cdn.jsdelivr.net/gh/helimengbulang/acgn-gacha@main/",
-    "https://fastly.jsdelivr.net/gh/helimengbulang/acgn-gacha@main/",
-    ""
+    "https://fastly.jsdelivr.net/gh/helimengbulang/acgn-gacha@main/",     // 1.14s / 1.2MB
+    "https://gcore.jsdelivr.net/gh/helimengbulang/acgn-gacha@main/",      // 1.95s
+    "https://testingcf.jsdelivr.net/gh/helimengbulang/acgn-gacha@main/",  // 2.05s
+    "https://cdn.jsdmirror.com/gh/helimengbulang/acgn-gacha@main/",       // 3.62s
+    ""                                                                    // GitHub Pages 本体
   ];
-  var CONC = 3;          // 同时下几块
-  var TIMEOUT = 25000;   // 单块单源超时
+  var CONC = 5;          // 同时下几块（国内单连接慢，多并发叠加）
+  var TIMEOUT = 20000;   // 单块单源超时
 
   var TOTAL = 0, BASE = [];
   for (var k = 0; k < CH.length; k++) { BASE.push(TOTAL); TOTAL += CH[k][1]; }

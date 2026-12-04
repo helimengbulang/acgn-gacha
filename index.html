@@ -4,9 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
+
+<div id="loading">
+  <div class="ld-box">
+    <div class="ld-brand">ACGN <span>抽抽卡</span></div>
+    <div class="ld-bar"><i id="ldfill"></i></div>
+    <div class="ld-row">
+      <span id="ldtext">正在加载卡池数据 0.0 / 21.1 MB · 第 1 / 10 块</span>
+      <b id="ldpct">0%</b>
+    </div>
+    <div class="ld-note">第一次打开要把 22 万张卡的资料下完，之后就有缓存了</div>
+    <button id="ldbtn" class="btn small" hidden>重试</button>
+  </div>
+</div>
 
 <header class="top">
   <div class="brand">ACGN <span>抽抽卡</span></div>
@@ -112,17 +125,6 @@
 
 <div id="toast"></div>
 
-<script src="data/p01.js"></script>
-<script src="data/p02.js"></script>
-<script src="data/p03.js"></script>
-<script src="data/p04.js"></script>
-<script src="data/p05.js"></script>
-<script src="data/p06.js"></script>
-<script src="data/p07.js"></script>
-<script src="data/p08.js"></script>
-<script src="data/p09.js"></script>
-<script src="data/p10.js"></script>
-<script src="data/cards.js"></script>
-<script src="app.js"></script>
+<script src="boot.js?v=5"></script>
 </body>
 </html>

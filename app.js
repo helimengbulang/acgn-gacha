@@ -1,4 +1,4 @@
-﻿/* ACGN抽抽卡 v2 */
+/* ACGN抽抽卡 v2 */
 (function () {
   "use strict";
 
@@ -187,7 +187,7 @@
   /* ---------- 图片多源 ----------
      国内直连 api.bgm.tv / lain.bgm.tv 经常拉不动，按顺序换源：
      ①官方接口 → ②wsrv.nl(带 webp 压缩) → ③images.weserv.nl，全挂了才显示首字占位。 */
-  function artSrcs(id, size, w) {
+  function artSrcs(id, size, w, tier) {
     const path = "api.bgm.tv%2Fv0%2Fcharacters%2F" + id + "%2Fimage%3Ftype%3D" + size;
     /* 图床缩略图越小出得越快（实测 12 张冷启动：w=120 中位 4.9s、w=180 中位 12.3s、
        w=300 中位 8.9s，主要差在 wsrv 回源 + 转码）。网格 180、大卡 300、详情 450。 */
@@ -196,12 +196,15 @@
        实测 wsrv 会偶发失败（同一时刻并发 5 张，约 1 张报错），重试一次基本就回来了；
        重试那一发带随机参数，绕开可能被缓存下来的失败响应。 */
     const rnd = Math.random().toString(36).slice(2, 8);
-    return [
+    /* 高档次（SR/SSR，共 1008 张）的网格小图在仓库里预烤好了（t/<id>.webp，宽 220），
+       由本站同源直供 —— 国内它是最稳的，也完全不用等 wsrv 回源。 */
+    const local = (tier >= 2 && px <= 220) ? ["t/" + id + ".webp"] : [];
+    return local.concat([
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68",
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68&_r=" + rnd,
       "https://images.weserv.nl/?url=" + path + "&w=" + px + "&q=72",
       "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size
-    ];
+    ]);
   }
   // 自填图片反代：localStorage 里存一个模板，{url} 会被换成编码后的原图地址
   // 例：https://你的worker.workers.dev/?url={url}
@@ -231,8 +234,8 @@
   /* 不再自己排队：浏览器对同一域名本来就有连接上限，自己再排一层反而会因为
      后台标签页的定时器节流把整个队列卡死（实测整页图一张都不出）。 */
 
-  function setArt(img, id, size, onFail, w) {
-    let list = artSrcs(id, size, w);
+  function setArt(img, id, size, onFail, w, tier) {
+    let list = artSrcs(id, size, w, tier);
     const px = imgProxy();
     if (px) {
       const raw = "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size;
@@ -266,7 +269,7 @@
     const el = document.createElement("div");
     el.className = "card t-" + card.tier;
     const img = document.createElement("img");
-    setArt(img, card.id, "medium", () => el.classList.add("noart"), opts.thumb || 180);
+    setArt(img, card.id, "medium", () => el.classList.add("noart"), opts.thumb || 180, card.tier);
     if (img.complete && img.naturalWidth) img.classList.add("ok");
     img.loading = opts.eager ? "eager" : "lazy"; img.alt = card.name;
     const media = document.createElement("div");

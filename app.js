@@ -200,7 +200,7 @@
        由本站同源直供 —— 国内它是最稳的，也完全不用等 wsrv 回源。
        注意 tier 在 app.js:32 已经被 tierName() 转成字符串了（"N"/"R"/"SR"/"SSR"），
        这里不能写成 tier >= 2（字符串比数字永远是 false，会白烤一遍图）。 */
-    const local = ((tier === "SR" || tier === "SSR") && px <= 220) ? ["t/" + id + ".webp"] : [];
+    const local = ((tier === "SR" || tier === "SSR") && px <= 360) ? ["t/" + id + ".webp"] : [];
     return local.concat([
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68",
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68&_r=" + rnd,

@@ -1,6 +1,6 @@
 /* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "20";
+  var APP_V = "21";
   var CH = [
     ["data/p01.js", 2335477],
     ["data/p02.js", 2269995],
@@ -22,7 +22,11 @@
     ""                                                                    // GitHub Pages 本体
   ];
   var CONC = 5;          // 同时下几块（国内单连接慢，多并发叠加）
-  var TIMEOUT = 20000;   // 单块单源超时
+  var TIMEOUT = 7000;    // 单块单源超时（手机上卡住时 20s×5源×2次 = 三分钟没反应，必须更早换源）
+  // ?lite=1 → 只装前 2 片（约 4 万张），给内存紧的手机或网络差的线路一个能进去的入口
+  var LITE = /[?&]lite=1/.test(location.search);
+  var LIMIT = LITE ? 2 : CH.length;
+  var stage = "";        // 当前正在试哪个源，显示在进度条下面，卡住时能看出来卡在哪
 
   var TOTAL = 0, BASE = [];
   for (var k = 0; k < CH.length; k++) { BASE.push(TOTAL); TOTAL += CH[k][1]; }
@@ -54,9 +58,9 @@
     if (fill) fill.style.width = p.toFixed(2) + "%";
     if (pctEl) pctEl.textContent = Math.floor(p) + "%";
     if (txtEl) {
-      txtEl.textContent = doneCount >= CH.length
+      txtEl.textContent = doneCount >= LIMIT
         ? "卡池数据就绪，正在初始化…"
-        : "正在加载卡池数据 " + mb(done) + " / " + mb(TOTAL) + " MB · 已完成 " + doneCount + " / " + CH.length + " 块";
+        : "正在加载卡池数据 " + mb(done) + " / " + mb(LITE ? BASE[1] + CH[1][1] : TOTAL) + " MB · 已完成 " + doneCount + " / " + LIMIT + " 块" + (stage ? " · " + stage : "");
     }
   }
 
@@ -154,6 +158,8 @@
     var si = 0, tries = 0;
     function attempt() {
       var url = SRCS[si] + path;
+      stage = (SRCS[si] ? SRCS[si].replace(/^https:\/\//, "").split("/")[0] : "本站") + " · 第" + (i + 1) + "块";
+      render();
       return loadFrom(url, size, i).then(function (text) {
         // 并发回来顺序不可靠：先按 i 挂起，再按序装配（同时最多挂 CONC 片 ≈ 7 MB）
         pending[i] = fragOf(text, i);
@@ -176,7 +182,7 @@
   // 并发 CONC 个 worker
   var next = 0;
   function worker() {
-    if (next >= CH.length) return Promise.resolve();
+    if (next >= LIMIT) return Promise.resolve();
     var i = next++;
     return loadOne(i).then(worker);
   }

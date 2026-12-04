@@ -197,8 +197,10 @@
        重试那一发带随机参数，绕开可能被缓存下来的失败响应。 */
     const rnd = Math.random().toString(36).slice(2, 8);
     /* 高档次（SR/SSR，共 1008 张）的网格小图在仓库里预烤好了（t/<id>.webp，宽 220），
-       由本站同源直供 —— 国内它是最稳的，也完全不用等 wsrv 回源。 */
-    const local = (tier >= 2 && px <= 220) ? ["t/" + id + ".webp"] : [];
+       由本站同源直供 —— 国内它是最稳的，也完全不用等 wsrv 回源。
+       注意 tier 在 app.js:32 已经被 tierName() 转成字符串了（"N"/"R"/"SR"/"SSR"），
+       这里不能写成 tier >= 2（字符串比数字永远是 false，会白烤一遍图）。 */
+    const local = ((tier === "SR" || tier === "SSR") && px <= 220) ? ["t/" + id + ".webp"] : [];
     return local.concat([
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68",
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68&_r=" + rnd,

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ACGN 抽抽卡 · 手机网络自检</title>
+<style>
+  :root{--bg:#f2f0ea;--fg:#1d1b17;--muted:#8a857c;--ok:#1f9d55;--bad:#e0574a;--wait:#c58b00}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px 14px 40px;background:var(--bg);color:var(--fg);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+       -webkit-text-size-adjust:100%}
+  h1{font-size:17px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:12.5px;margin-bottom:14px}
+  .row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e6e2d9;
+       border-radius:10px;padding:10px 12px;margin-bottom:8px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--wait);flex:none}
+  .row.ok .dot{background:var(--ok)} .row.bad .dot{background:var(--bad)}
+  .name{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ms{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .row.ok .ms{color:var(--ok)} .row.bad .ms{color:var(--bad)}
+  #sum{margin:16px 0 10px;font-size:14px;font-weight:600}
+  button{width:100%;padding:12px;border-radius:10px;border:1px solid #d9d4c9;background:#fff;
+         font-size:14px;font-weight:600;color:var(--fg)}
+  button:active{background:#eee9df}
+  #log{margin-top:12px;white-space:pre-wrap;word-break:break-all;font:11.5px/1.5 ui-monospace,Menlo,monospace;
+       color:var(--muted);background:#fff;border:1px solid #e6e2d9;border-radius:10px;padding:10px;display:none}
+</style>
+</head>
+<body>
+<h1>手机网络自检</h1>
+<div class="sub">这一页只测试「你的手机能不能连上这些服务器」，不下载卡池。</div>
+<div id="list"></div>
+<div id="sum">正在测试…</div>
+<button id="copy">复制结果发给主人</button>
+<div id="log"></div>
+<script>
+(function () {
+  var T = 6000;
+  var CDN = "gh/helimengbulang/acgn-gacha@main/data/p10.js";
+  var tests = [
+    { k: "本页 GitHub Pages", url: "data/p10.js", need: 1 },
+    { k: "jsDelivr fastly", url: "https://fastly.jsdelivr.net/" + CDN, need: 1 },
+    { k: "jsDelivr gcore", url: "https://gcore.jsdelivr.net/" + CDN, need: 1 },
+    { k: "jsDelivr testingcf", url: "https://testingcf.jsdelivr.net/" + CDN, need: 1 },
+    { k: "jsDelivr 镜像 jsdmirror", url: "https://cdn.jsdmirror.com/" + CDN, need: 0 },
+    { k: "jsDelivr 官方", url: "https://cdn.jsdelivr.net/" + CDN, need: 0 },
+    { k: "图床 wsrv.nl", url: "https://wsrv.nl/?url=api.bgm.tv%2Fv0%2Fcharacters%2F861%2Fimage%3Ftype%3Dmedium&output=webp&w=300&q=72", need: 0 },
+    { k: "图床 images.weserv.nl", url: "https://images.weserv.nl/?url=api.bgm.tv%2Fv0%2Fcharacters%2F861%2Fimage%3Ftype%3Dmedium&w=300&q=75", need: 0 },
+    { k: "Bangumi 官方图", url: "https://api.bgm.tv/v0/characters/861/image?type=medium", need: 0 }
+  ];
+  var box = document.getElementById("list");
+  var rows = tests.map(function (t) {
+    var d = document.createElement("div");
+    d.className = "row";
+    d.innerHTML = '<i class="dot"></i><span class="name">' + t.k + '</span><span class="ms">等待</span>';
+    box.appendChild(d);
+    return d;
+  });
+  var done = 0, results = [];
+
+  function one(t, row) {
+    var t0 = Date.now();
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, T);
+    return fetch(t.url, { cache: "no-store", signal: ctl.signal })
+      .then(function (r) { return r.blob().then(function (b) { return { ok: r.ok, ms: Date.now() - t0, size: b.size }; }); })
+      .then(function (v) { return v; })
+      .catch(function (e) { return { ok: false, ms: Date.now() - t0, size: 0, err: (e && e.name) || "error" }; })
+      .then(function (v) {
+        clearTimeout(timer);
+        row.className = "row " + (v.ok ? "ok" : "bad");
+        row.querySelector(".ms").textContent = v.ok ? (v.ms + "ms · " + Math.round(v.size / 1024) + "KB") : (v.ms + "ms 失败" + (v.err ? " · " + v.err : ""));
+        results.push({ k: t.k, ok: v.ok, ms: v.ms, err: v.err || null, need: t.need });
+      });
+  }
+
+  Promise.all(tests.map(function (t, i) { return one(t, rows[i]); })).then(function () {
+    done = 1;
+    var needFail = results.filter(function (r) { return r.need && !r.ok; });
+    var s = document.getElementById("sum");
+    if (needFail.length === 0) {
+      s.textContent = "✅ 必需的服务器都通 —— 卡池数据应该能下载，请回抽卡页再试";
+      s.style.color = "var(--ok)";
+    } else {
+      s.textContent = "❌ 有 " + needFail.length + " 个必需服务器不通：" + needFail.map(function (r) { return r.k; }).join("、");
+      s.style.color = "var(--bad)";
+    }
+    var log = document.getElementById("log");
+    log.style.display = "block";
+    log.textContent = "UA: " + navigator.userAgent + "\n" + JSON.stringify(results, null, 1);
+  });
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var txt = "自检 " + new Date().toISOString() + "\nUA: " + navigator.userAgent + "\n" +
+      results.map(function (r) { return (r.ok ? "OK  " : "FAIL") + " " + r.k + " " + r.ms + "ms" + (r.err ? " " + r.err : ""); }).join("\n");
+    var ok = function () { document.getElementById("copy").textContent = "已复制 ✓"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok).catch(function () { fallback(txt); });
+    } else { fallback(txt); }
+    function fallback(t) {
+      var ta = document.createElement("textarea");
+      ta.value = t; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); ok(); } catch (e) { document.getElementById("copy").textContent = "复制失败，请截图"; }
+      document.body.removeChild(ta);
+    }
+  });
+})();
+</script>
+</body>
+</html>

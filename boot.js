@@ -1,6 +1,6 @@
-/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
+﻿/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "19";
+  var APP_V = "20";
   var CH = [
     ["data/p01.js", 2335477],
     ["data/p02.js", 2269995],
@@ -30,7 +30,19 @@
   var $ = function (id) { return document.getElementById(id); };
   var box = $("loading"), fill = $("ldfill"), pctEl = $("ldpct"),
       txtEl = $("ldtext"), btn = $("ldbtn");
-  var got = [], doneCount = 0, GC = [];   // GC 按分片下标装配（并发回来顺序不可靠，不能靠 push）
+  var got = [], doneCount = 0;
+  // 流式装配：分片边下边解析，不再把 22 MB 文本 + 14 MB 拼接串同时留在内存里（手机上就是这里被撑死的）
+  var META = null, CARDS = [], carry = "", pending = [], consumeAt = 0;
+
+  // 按分片下标顺序装配：并发下载回来顺序不可靠，缺号就等
+  function flush() {
+    while (consumeAt < CH.length && pending[consumeAt] !== undefined) {
+      var f = pending[consumeAt];
+      pending[consumeAt] = undefined;
+      consume(f);
+      consumeAt++;
+    }
+  }
 
   function mb(n) { return (n / 1048576).toFixed(1); }
 
@@ -57,6 +69,51 @@
     if (txtEl) txtEl.textContent = msg;
     if (fill) fill.classList.add("bad");
     if (pctEl) pctEl.textContent = "失败";
+  }
+
+  // 分片文件长这样：window.__GC=window.__GC||[];window.__GC.push("…转义过的 JSON 片段…");
+  // 直接把字符串抠出来，不再 new Function 编译 2.3 MB 脚本（手机端编译大脚本最费内存）
+  function fragOf(text, i) {
+    var a = text.indexOf('push("');
+    if (a < 0) throw new Error("第 " + (i + 1) + " 块格式异常");
+    a += 6;
+    var b = text.lastIndexOf('");');
+    if (b < a) b = text.lastIndexOf('")');
+    if (b <= a) throw new Error("第 " + (i + 1) + " 块截断");
+    try { return JSON.parse('"' + text.slice(a, b) + '"'); }
+    catch (e) { throw new Error("第 " + (i + 1) + " 块转义异常"); }
+  }
+
+  // 把一段片段喂进装配器：开头解析元信息，之后按「顶层数组元素」切分逐个 JSON.parse
+  function consume(frag) {
+    if (META === null) {
+      var k = frag.indexOf('"cards":[');
+      if (k < 0) throw new Error("卡池头部缺失");
+      META = JSON.parse(frag.slice(0, k) + '"cards":[]}');
+      frag = frag.slice(k + 9);
+    }
+    var buf = carry ? carry + frag : frag;
+    var depth = 0, inStr = false, esc = false, cut = -1, p, c;
+    for (p = 0; p < buf.length; p++) {
+      c = buf.charCodeAt(p);
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === 92) esc = true;
+        else if (c === 34) inStr = false;
+        continue;
+      }
+      if (c === 34) inStr = true;
+      else if (c === 91 || c === 123) depth++;
+      else if (c === 93 || c === 125) { depth--; if (depth === 0) cut = p + 1; }
+    }
+    if (cut > 0) {
+      var arr = JSON.parse("[" + buf.slice(0, cut) + "]");
+      for (p = 0; p < arr.length; p++) CARDS.push(arr[p]);
+      carry = buf.slice(cut).replace(/^\s*,/, "");
+    } else {
+      carry = buf;
+    }
+    buf = null;
   }
 
   // 从某个源下第 i 块
@@ -91,20 +148,14 @@
     function attempt() {
       var url = SRCS[si] + path;
       return loadFrom(url, size, i).then(function (text) {
-        var bucket = [], real = window.__GC;
-        window.__GC = { push: function (s) { bucket.push(s); } };  // 临时接管 __GC：分片按完成顺序回来，必须按 i 归位
-        try {
-          (new Function(text))();
-        } catch (e) {
-          window.__GC = real || [];
-          throw new Error("第 " + (i + 1) + " 块解析失败（" + (e && e.message ? e.message : e) + "）");
-        }
-        window.__GC = real || [];
-        GC[i] = bucket.join("");
+        // 并发回来顺序不可靠：先按 i 挂起，再按序装配（同时最多挂 CONC 片 ≈ 7 MB）
+        pending[i] = fragOf(text, i);
+        text = null;
         got[i] = size;
         doneCount++;
         render();
-        return text;
+        flush();
+        return null;
       }, function (err) {
         tries++;
         if (tries >= 2) { tries = 0; si++; }
@@ -126,12 +177,11 @@
   for (var w = 0; w < CONC; w++) jobs.push(worker());
 
   Promise.all(jobs).then(function () {
-    window.__BOOTDBG = { lens: GC.map(function (s) { return s ? s.length : 0; }), tail: GC.map(function (s) { return s ? s.slice(-12) : ""; }), head: GC.map(function (s) { return s ? s.slice(0, 12) : ""; }) };
-    var data;
-    try { data = JSON.parse(GC.join("")); }
-    catch (e) { fail("数据解析失败：" + e.message); return; }
-    if (!data || !data.cards || !data.cards.length) { fail("卡池数据为空，点下面重试"); return; }
-    window.GACHA = data;
+    window.__BOOTDBG = { pendingLeft: pending.filter(function (x) { return x !== undefined; }).length, consumed: consumeAt, cards: CARDS.length, carry: carry ? carry.length : 0 };
+    if (!META) { fail("卡池数据为空，点下面重试"); return; }
+    META.cards = CARDS;
+    if (!META.cards.length) { fail("卡池数据为空，点下面重试"); return; }
+    window.GACHA = META;
     doneCount = CH.length;
     got = CH.map(function (c) { return c[1]; });
     render();

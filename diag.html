@@ -107,5 +107,35 @@
   });
 })();
 </script>
+<div class="wrap" style="margin-top:14px;padding:14px 16px;border:1px solid rgba(0,0,0,.1);border-radius:12px">
+  <div style="font-weight:700;margin-bottom:6px">卡住不动？先清掉本站的旧缓存</div>
+  <div style="font-size:12.5px;color:#6d675e;line-height:1.7;margin-bottom:10px">页面会卸掉旧的离线缓存、删掉本地数据缓存，然后带新版本号重新打开抽卡页。不会动你的抽卡记录以外的任何东西；如果连抽卡记录也想重置，勾下面那个勾。</div>
+  <button id="purge" style="padding:10px 16px;border-radius:10px;border:0;background:#2f6df6;color:#fff;font-size:14px;font-weight:600">清理缓存并重开</button>
+  <label style="display:block;margin-top:8px;font-size:12.5px;color:#6d675e"><input type="checkbox" id="wipe"> 连抽卡记录一起清空</label>
+  <div id="purgemsg" style="margin-top:8px;font-size:12.5px;color:#2f6df6"></div>
+</div>
+<script>
+document.getElementById("purge").addEventListener("click", function () {
+  var btn = this, msg = document.getElementById("purgemsg");
+  btn.disabled = true; btn.textContent = "清理中…";
+  var wipe = document.getElementById("wipe").checked;
+  var jobs = [];
+  if ("serviceWorker" in navigator) {
+    jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) {
+      return Promise.all(rs.map(function (r) { return r.unregister(); }));
+    }).catch(function () {}));
+  }
+  if (window.caches && caches.keys) {
+    jobs.push(caches.keys().then(function (ks) {
+      return Promise.all(ks.map(function (k) { return caches.delete(k); }));
+    }).catch(function () {}));
+  }
+  Promise.all(jobs).then(function () {
+    if (wipe) { try { localStorage.removeItem("acgnGacha.v2"); localStorage.removeItem("acgnGacha.artDead"); localStorage.removeItem("acgnGacha.imgProxy"); } catch (e) {} }
+    msg.textContent = "清完了，正在重开…";
+    setTimeout(function () { location.href = "index.html?fresh=" + Date.now(); }, 500);
+  });
+});
+</script>
 </body>
 </html>

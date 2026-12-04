@@ -1,7 +1,8 @@
-﻿/* sw.js —— 卡池分片 + 静态资源 + 卡图 本地缓存
-   1) 第二次打开不用再下 21.6 MB 分片
-   2) 看过的卡图不再重复下载（墙内图床慢/断时这是最省的） */
-var VER = "acgn-v17";
+/* sw.js —— 卡池分片 + 静态资源 + 卡图 本地缓存
+   1) 第二次打开不用再下 21.6 MB 分片（cache-first）
+   2) app.js / style.css 用「网络优先」（小文件，保证版本号一改就生效）
+   3) 看过的卡图不再重复下载；只缓存真正的 200 + image/* */
+var VER = "acgn-v18";
 var IMG = VER + "-img";
 var IMG_MAX = 1500; // 最多留 1500 张，超了清最旧的
 
@@ -32,8 +33,7 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET") return;
   var url = new URL(req.url);
 
-  /* ---- 卡图：任何图床都缓存（cache-first，后台不刷）
-     只缓存真正的 200 + image/*，绝不把挂死/错误响应写进缓存（会留下永久坏图） ---- */
+  /* ---- 卡图 ---- */
   var isImg = req.destination === "image" ||
     /\.(jpg|jpeg|png|webp|gif)$/i.test(url.pathname) ||
     /(^|\.)(wsrv\.nl|weserv\.nl)$/.test(url.hostname) ||
@@ -56,32 +56,40 @@ self.addEventListener("fetch", function (e) {
     return;
   }
 
-  /* ---- 分片与静态资源 ---- */
   var isOurs = url.origin === self.location.origin;
   var p = url.pathname;
-  var isChunk = /\/data\/p\d+\.js$/.test(p);
-  var isStatic = isOurs && (/\/app\.js$/.test(p) || /\/style\.css$/.test(p));
-  if (!isChunk && !isStatic) return;
 
-  e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      if (hit) {
-        if (isStatic) {
-          e.waitUntil(
-            fetch(req).then(function (res) {
-              if (res && res.ok) return caches.open(VER).then(function (c) { return c.put(req, res.clone()); });
-            }).catch(function () {})
-          );
-        }
-        return hit;
-      }
-      return fetch(req).then(function (res) {
-        if (res && (res.ok || res.type === "opaque")) {
+  /* ---- app.js / style.css：网络优先，失败回落缓存（小文件，改了就生效） ---- */
+  if (isOurs && (/\/app\.js$/.test(p) || /\/style\.css$/.test(p))) {
+    e.respondWith(
+      fetch(req).then(function (res) {
+        if (res && res.status === 200) {
           var copy = res.clone();
           e.waitUntil(caches.open(VER).then(function (c) { return c.put(req, copy); }).catch(function () {}));
         }
         return res;
-      });
-    })
-  );
+      }).catch(function () {
+        return caches.match(req).then(function (hit) {
+          return hit || new Response("", { status: 503 });
+        });
+      })
+    );
+    return;
+  }
+
+  /* ---- 分片 data/pNN.js：cache-first ---- */
+  if (/\/data\/p\d+\.js$/.test(p)) {
+    e.respondWith(
+      caches.match(req).then(function (hit) {
+        if (hit) return hit;
+        return fetch(req).then(function (res) {
+          if (res && (res.ok || res.type === "opaque")) {
+            var copy = res.clone();
+            e.waitUntil(caches.open(VER).then(function (c) { return c.put(req, copy); }).catch(function () {}));
+          }
+          return res;
+        });
+      })
+    );
+  }
 });

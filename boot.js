@@ -1,4 +1,4 @@
-﻿/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
+/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
   var APP_V = "20";
   var CH = [
@@ -93,7 +93,14 @@
       frag = frag.slice(k + 9);
     }
     var buf = carry ? carry + frag : frag;
-    var depth = 0, inStr = false, esc = false, cut = -1, p, c;
+    // 分片可能正好切在元素之间的逗号后面，这时片段以 "," 开头，得先吃掉
+    var s0 = 0;
+    while (s0 < buf.length) {
+      c = buf.charCodeAt(s0);
+      if (c === 44 || c === 32 || c === 10 || c === 13 || c === 9) s0++; else break;
+    }
+    if (s0 > 0) buf = buf.slice(s0);
+    var depth = 0, inStr = false, esc = false, cut = -1, p;
     for (p = 0; p < buf.length; p++) {
       c = buf.charCodeAt(p);
       if (inStr) {
@@ -109,7 +116,7 @@
     if (cut > 0) {
       var arr = JSON.parse("[" + buf.slice(0, cut) + "]");
       for (p = 0; p < arr.length; p++) CARDS.push(arr[p]);
-      carry = buf.slice(cut).replace(/^\s*,/, "");
+      carry = buf.slice(cut).replace(/^[\s,]+/, "");
     } else {
       carry = buf;
     }

@@ -1,4 +1,4 @@
-/* ACGN抽抽卡 v2 */
+﻿/* ACGN抽抽卡 v2 */
 (function () {
   "use strict";
 
@@ -187,13 +187,15 @@
   /* ---------- 图片多源 ----------
      国内直连 api.bgm.tv / lain.bgm.tv 经常拉不动，按顺序换源：
      ①官方接口 → ②wsrv.nl(带 webp 压缩) → ③images.weserv.nl，全挂了才显示首字占位。 */
-  function artSrcs(id, size) {
+  function artSrcs(id, size, w) {
     const path = "api.bgm.tv%2Fv0%2Fcharacters%2F" + id + "%2Fimage%3Ftype%3D" + size;
-    const w = size === "large" ? 450 : 300;      // 网格/大卡用 300，详情弹层用 450，省流量
+    /* 图床缩略图越小出得越快（实测 12 张冷启动：w=120 中位 4.9s、w=180 中位 12.3s、
+       w=300 中位 8.9s，主要差在 wsrv 回源 + 转码）。网格 180、大卡 300、详情 450。 */
+    const px = w || (size === "large" ? 450 : 300);
     // 顺序：先走图床（墙内唯一可能通的路），官方接口放最后兜底
     return [
-      "https://wsrv.nl/?url=" + path + "&output=webp&w=" + w + "&q=72",
-      "https://images.weserv.nl/?url=" + path + "&w=" + w + "&q=75",
+      "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68",
+      "https://images.weserv.nl/?url=" + path + "&w=" + px + "&q=72",
       "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size
     ];
   }
@@ -203,9 +205,10 @@
     try { return (localStorage.getItem("acgnGacha.imgProxy") || "").trim(); } catch (e) { return ""; }
   }
   /* 墙内主机常常「连着但不响应」，等满就会拖死整页：
-     单源最多等 6 秒（图床首包本来就慢，给足时间）；真的报错才记账，
+     单源最多等 20 秒 —— 实测 wsrv 回源一张要 2~10 秒，之前 6 秒就换源反而把
+     正在下的请求掐掉、再从头来一遍，越等越慢；只有真报错才记账，
      某个图床连挂 3 次就拉黑 30 分钟，之后连请求都不发。 */
-  const ART_T = 6000;
+  const ART_T = 20000;
   const ART_DEAD_MS = 30 * 60000;
   function deadMap() {
     try { return JSON.parse(localStorage.getItem("acgnGacha.artDead") || "{}") || {}; } catch (e) { return {}; }
@@ -221,8 +224,22 @@
   function artHit(u) { const h = hostOf(u); if (artFails[h]) delete artFails[h]; }
   function artDead(u) { const t = deadMap()[hostOf(u)]; return !!(t && t > Date.now()); }
 
-  function setArt(img, id, size, onFail) {
-    let list = artSrcs(id, size);
+  /* 同时只放 4 张图去下载：图床并发一高，每张都要排到后面（实测 12 张一起要 10~20 秒，
+     排队 4 张时每张 2~3 秒就回来），用户看到的第一张快得多。 */
+  const IMG_MAX = 4;
+  const imgQ = [];
+  let imgLive = 0;
+  function imgSlot(run) { imgQ.push(run); pumpImg(); }
+  function pumpImg() {
+    while (imgLive < IMG_MAX && imgQ.length) {
+      const run = imgQ.shift();
+      imgLive++;
+      run(() => { imgLive--; pumpImg(); });
+    }
+  }
+
+  function setArt(img, id, size, onFail, w) {
+    let list = artSrcs(id, size, w);
     const px = imgProxy();
     if (px) {
       const raw = "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size;
@@ -233,23 +250,22 @@
     }
     list = list.filter(u => !artDead(u));
     if (!list.length) { if (onFail) onFail(); return; }   // 全都拉黑过：直接出占位，不发请求
-    let i = 0, done = false, timer = null;
-    const next = () => {
-      clearTimeout(timer);
-      if (done) return;
-      if (i >= list.length) { done = true; if (onFail) onFail(); return; }
-      const src = list[i++];
-      // 超时只是「这个源太慢」，不算它坏，不记账；真报错才 artMiss
-      timer = setTimeout(() => { next(); }, ART_T);
-      img.src = src;
-    };
-    img.addEventListener("error", () => {
-      if (done) return;
-      artMiss(img.src);
+    imgSlot(release => {
+      let i = 0, done = false, failed = false, timer = null;
+      const end = () => { if (done) return; done = true; clearTimeout(timer); release(); };
+      const next = () => {
+        clearTimeout(timer);
+        if (done) return;
+        if (i >= list.length) { failed = true; if (onFail) onFail(); end(); return; }
+        const src = list[i++];
+        // 超时只是「这个源太慢」，不算它坏，不记账；真报错才 artMiss
+        timer = setTimeout(() => { next(); }, ART_T);
+        img.src = src;
+      };
+      img.addEventListener("error", () => { if (done) return; artMiss(img.src); next(); });
+      img.addEventListener("load", () => { artHit(img.src); img.classList.add("ok"); end(); });
       next();
     });
-    img.addEventListener("load", () => { clearTimeout(timer); done = true; artHit(img.src); });
-    next();
   }
 
   function cardEl(card, opts) {
@@ -257,7 +273,8 @@
     const el = document.createElement("div");
     el.className = "card t-" + card.tier;
     const img = document.createElement("img");
-    setArt(img, card.id, "medium", () => el.classList.add("noart"));
+    setArt(img, card.id, "medium", () => el.classList.add("noart"), opts.thumb || 180);
+    if (img.complete && img.naturalWidth) img.classList.add("ok");
     img.loading = opts.eager ? "eager" : "lazy"; img.alt = card.name;
     const media = document.createElement("div");
     media.className = "media";
@@ -303,7 +320,7 @@
     const flip = document.createElement("div"); flip.className = "flipper";
     const back = document.createElement("div"); back.className = "face back";
     const front = document.createElement("div"); front.className = "face front";
-    const inner = cardEl(r.card, { isNew: r.isNew, eager: true, count: copies(r.card.id) });
+    const inner = cardEl(r.card, { isNew: r.isNew, eager: true, thumb: 300, count: copies(r.card.id) });
     inner.style.border = "0"; inner.style.boxShadow = "none";
     front.appendChild(inner);
     flip.appendChild(back); flip.appendChild(front);
@@ -415,7 +432,7 @@
       const flip = document.createElement("div"); flip.className = "flipper";
       const back = document.createElement("div"); back.className = "face back";
       const front = document.createElement("div"); front.className = "face front";
-      const inner = cardEl(r.card, { isNew: r.isNew, eager: true, count: copies(r.card.id) });
+      const inner = cardEl(r.card, { isNew: r.isNew, eager: true, thumb: 300, count: copies(r.card.id) });
       inner.style.border = "0"; inner.style.boxShadow = "none";
       inner.addEventListener("click", e => e.stopPropagation());
       front.appendChild(inner);

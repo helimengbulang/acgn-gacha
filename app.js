@@ -1,4 +1,4 @@
-﻿/* ACGN抽抽卡 v2 */
+/* ACGN抽抽卡 v2 */
 (function () {
   "use strict";
 
@@ -192,9 +192,13 @@
     /* 图床缩略图越小出得越快（实测 12 张冷启动：w=120 中位 4.9s、w=180 中位 12.3s、
        w=300 中位 8.9s，主要差在 wsrv 回源 + 转码）。网格 180、大卡 300、详情 450。 */
     const px = w || (size === "large" ? 450 : 300);
-    // 顺序：先走图床（墙内唯一可能通的路），官方接口放最后兜底
+    /* 顺序：wsrv → wsrv 重试 → weserv → 官方兜底。
+       实测 wsrv 会偶发失败（同一时刻并发 5 张，约 1 张报错），重试一次基本就回来了；
+       重试那一发带随机参数，绕开可能被缓存下来的失败响应。 */
+    const rnd = Math.random().toString(36).slice(2, 8);
     return [
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68",
+      "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68&_r=" + rnd,
       "https://images.weserv.nl/?url=" + path + "&w=" + px + "&q=72",
       "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size
     ];

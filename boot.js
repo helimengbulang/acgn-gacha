@@ -1,6 +1,6 @@
-﻿/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
+/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "12";
+  var APP_V = "13";
   var CH = [
     ["data/p01.js", 2335477],
     ["data/p02.js", 2269995],
@@ -144,6 +144,13 @@
     s.onerror = function () { fail("启动脚本加载失败，点下面重试"); };
     document.body.appendChild(s);
   }).catch(function (e) { fail(e && e.message ? e.message : "加载中断"); });
+
+  // 注册 Service Worker：第二次打开分片直接走本地缓存，不用再下 21.6 MB
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {});
+    });
+  }
 
   render();
 })();

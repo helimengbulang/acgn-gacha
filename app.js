@@ -189,10 +189,11 @@
      ①官方接口 → ②wsrv.nl(带 webp 压缩) → ③images.weserv.nl，全挂了才显示首字占位。 */
   function artSrcs(id, size) {
     const path = "api.bgm.tv%2Fv0%2Fcharacters%2F" + id + "%2Fimage%3Ftype%3D" + size;
+    const w = size === "large" ? 450 : 300;      // 网格/大卡用 300，详情弹层用 450，省流量
     return [
       "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size,
-      "https://wsrv.nl/?url=" + path + "&output=webp&w=400&q=72",
-      "https://images.weserv.nl/?url=" + path + "&w=400&q=75"
+      "https://wsrv.nl/?url=" + path + "&output=webp&w=" + w + "&q=72",
+      "https://images.weserv.nl/?url=" + path + "&w=" + w + "&q=75"
     ];
   }
   function setArt(img, id, size, onFail) {

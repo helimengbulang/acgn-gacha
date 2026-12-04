@@ -1,4 +1,4 @@
-﻿/* boot.js —— 分片加载 + 进度条，加载完才启动 app.js */
+/* boot.js —— 分片加载 + 进度条，加载完才启动 app.js */
 (function () {
   var CH = [
     ["data/p01.js", 2335477],
@@ -71,6 +71,12 @@
     var path = CH[i][0], size = CH[i][1], base = BASE[i], tries = 0;
     function attempt() {
       return loadChunk(path, size, function (got) { render(base + got, i + 1); }).then(function (text) {
+        try {
+          // 分片是可执行脚本：window.__GC.push("…")，必须真跑一遍才会解码进数组
+          (new Function(text))();
+        } catch (e) {
+          throw new Error("第 " + (i + 1) + " 块解析失败（" + (e && e.message ? e.message : e) + "）");
+        }
         doneBytes = base + size;
         render(doneBytes, i + 1);
         return text;

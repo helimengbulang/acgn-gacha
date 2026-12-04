@@ -236,7 +236,7 @@
     const flip = document.createElement("div"); flip.className = "flipper";
     const back = document.createElement("div"); back.className = "face back";
     const front = document.createElement("div"); front.className = "face front";
-    const inner = cardEl(r.card, { isNew: r.isNew, eager: true });
+    const inner = cardEl(r.card, { isNew: r.isNew, eager: true, count: copies(r.card.id) });
     inner.style.border = "0"; inner.style.boxShadow = "none";
     front.appendChild(inner);
     flip.appendChild(back); flip.appendChild(front);
@@ -348,7 +348,7 @@
       const flip = document.createElement("div"); flip.className = "flipper";
       const back = document.createElement("div"); back.className = "face back";
       const front = document.createElement("div"); front.className = "face front";
-      const inner = cardEl(r.card, { isNew: r.isNew, eager: true });
+      const inner = cardEl(r.card, { isNew: r.isNew, eager: true, count: copies(r.card.id) });
       inner.style.border = "0"; inner.style.boxShadow = "none";
       inner.addEventListener("click", e => e.stopPropagation());
       front.appendChild(inner);
@@ -388,6 +388,7 @@
       tier: (a, b) => TR[a.tier] - TR[b.tier] || a.collects - b.collects || a.id - b.id,
       date: (a, b) => String(a.date).localeCompare(String(b.date)) || a.id - b.id,
       got: (a, b) => got(a) - got(b) || a.id - b.id,
+      count: (a, b) => copies(a.id) - copies(b.id) || (got(b) - got(a)) || a.id - b.id,
       work: (a, b) => collator.compare(a.work || "", b.work || "") || collator.compare(a.cn || a.name, b.cn || b.name),
       name: (a, b) => collator.compare(a.cn || a.name, b.cn || b.name) || a.id - b.id
     }[sortKey];

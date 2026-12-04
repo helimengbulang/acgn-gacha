@@ -123,6 +123,7 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
   font-size:11px; font-weight:800; color:#fff;
   padding:2px 7px; border-radius:6px; background:rgba(0,0,0,.55);
 }
+.flipcard.big .count{font-size:15px; padding:4px 11px; right:12px; bottom:12px; background:rgba(0,0,0,.66)}
 .info{padding:9px 10px 11px; border-top:1px solid var(--line); background:var(--surface)}
 .cname{
   font-size:14px; font-weight:800; line-height:1.25;

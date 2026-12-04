@@ -181,7 +181,7 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 
 /* ---------- 弹层 / 提示 ---------- */
 #modal{
-  position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center;
+  position:fixed; inset:0; z-index:90; display:flex; align-items:center; justify-content:center;
   background:rgba(20,18,14,.42); padding:20px;
 }
 #modal[hidden]{display:none}
@@ -251,8 +251,12 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 .flipcard.big .cname{font-size:16.5px}
 .flipcard.big .cwork, .flipcard.big .cdate{font-size:12.5px}
 .flipcard.big .tier{font-size:12px; padding:3px 8px}
-#s-skip{opacity:.7; margin-top:2px}
-#s-skip:hover{opacity:1}
+.stage-foot{display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%}
+#s-detail{opacity:.8}
+#s-detail:hover{opacity:1}
+#s-next{min-width:92px}
+#s-hint{font-size:12.5px; color:var(--muted)}
+.flipcard.big{cursor:default}
 @keyframes pop{from{transform:scale(.84); opacity:0} to{transform:scale(1); opacity:1}}
 @keyframes fadeIn{from{opacity:0} to{opacity:1}}
 

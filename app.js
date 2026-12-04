@@ -291,6 +291,7 @@
     host.appendChild(el);
     $("#s-count").textContent = (stage.i + 1) + " / " + stage.list.length;
     $("#s-hint").textContent = "正在翻开…";
+    $("#s-next").textContent = stage.i + 1 < stage.list.length ? "下一张" : "收下";
     setTimeout(() => {
       if (!host.contains(el)) return;
       if (!el.classList.contains("open")) {
@@ -302,8 +303,8 @@
       setTimeout(() => {
         if (!host.contains(el)) return;
         $("#s-hint").textContent = stage.i + 1 < stage.list.length
-          ? "点一下翻下一张 · 还剩 " + (stage.list.length - stage.i - 1) + " 张"
-          : "点一下收起";
+          ? "点「下一张」继续 · 还剩 " + (stage.list.length - stage.i - 1) + " 张"
+          : "点「收下」回到抽卡页";
       }, 460);
     }, 260);
   }
@@ -538,11 +539,19 @@
     page = 0; renderDex();
   }));
 
-  $("#stage").addEventListener("click", () => stageNext());
-  $("#s-skip").addEventListener("click", e => { e.stopPropagation(); stageClose(); });
+  $("#s-next").addEventListener("click", e => { e.stopPropagation(); stageNext(); });
+  $("#s-detail").addEventListener("click", e => {
+    e.stopPropagation();
+    const r = stage.list[stage.i];
+    if (r) openModal(r.card);
+  });
 
   document.addEventListener("keydown", e => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (!$("#modal").hidden) {
+      if (e.code === "Escape") { e.preventDefault(); $("#modal").hidden = true; }
+      return;
+    }
     if (stage.open) {
       if (e.code === "Space" || e.code === "NumpadEnter" || e.code === "Enter" || e.code === "Escape") {
         e.preventDefault();

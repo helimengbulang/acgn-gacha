@@ -184,14 +184,37 @@
     renderStat();
   }
 
+  /* ---------- 图片多源 ----------
+     国内直连 api.bgm.tv / lain.bgm.tv 经常拉不动，按顺序换源：
+     ①官方接口 → ②wsrv.nl(带 webp 压缩) → ③images.weserv.nl，全挂了才显示首字占位。 */
+  function artSrcs(id, size) {
+    const path = "api.bgm.tv%2Fv0%2Fcharacters%2F" + id + "%2Fimage%3Ftype%3D" + size;
+    return [
+      "https://api.bgm.tv/v0/characters/" + id + "/image?type=" + size,
+      "https://wsrv.nl/?url=" + path + "&output=webp&w=400&q=72",
+      "https://images.weserv.nl/?url=" + path + "&w=400&q=75"
+    ];
+  }
+  function setArt(img, id, size, onFail) {
+    const list = artSrcs(id, size);
+    let i = 0, dead = false;
+    img.addEventListener("error", () => {
+      if (dead) return;
+      if (i < list.length) { img.src = list[i++]; return; }
+      dead = true;
+      if (onFail) onFail();
+    });
+    img.addEventListener("load", () => { dead = false; });
+    img.src = list[i++];
+  }
+
   function cardEl(card, opts) {
     opts = opts || {};
     const el = document.createElement("div");
     el.className = "card t-" + card.tier;
     const img = document.createElement("img");
-    img.src = "https://api.bgm.tv/v0/characters/" + card.id + "/image?type=medium";
+    setArt(img, card.id, "medium", () => el.classList.add("noart"));
     img.loading = opts.eager ? "eager" : "lazy"; img.alt = card.name;
-    img.onerror = () => el.classList.add("noart");
     const media = document.createElement("div");
     media.className = "media";
     media.appendChild(img);
@@ -422,7 +445,7 @@
     const n = copies(card.id);
     const box = $("#modalbox");
     box.innerHTML =
-      '<div class="media"><img src="https://api.bgm.tv/v0/characters/' + card.id + '/image?type=large" alt=""></div>' +
+      '<div class="media"><img data-art="' + card.id + '" alt=""></div>' +
       '<h3 class="t-' + card.tier + '"><span style="color:var(--t2)">' + esc(card.cn || card.name) + "</span></h3>" +
       '<div class="mrow">' + esc(card.name) + (card.cn ? "" : "") + "<br>" +
       esc(card.work || "—") + "　" + fmtDate(card.date) + "<br>" +
@@ -434,6 +457,10 @@
       '<button class="btn ghost small" id="mClose">关闭</button></div>' +
       '<div id="mGiftBox"></div>';
     $("#modal").hidden = false;
+    const mimg = box.querySelector("img[data-art]");
+    if (mimg) setArt(mimg, mimg.getAttribute("data-art"), "large", () => {
+      const md = box.querySelector(".media"); if (md) md.classList.add("noart");
+    });
 
     const close = () => { $("#modal").hidden = true; };
     box.querySelector("#mClose").addEventListener("click", close);

@@ -14,7 +14,7 @@
   const TIERS = ["N", "R", "SR", "SSR"];
   const TR = { N: 0, R: 1, SR: 2, SSR: 3 };
   const RATE = [0.80, 0.15, 0.045, 0.005];      // N R SR SSR
-  const MAXQ = 30, REGEN_MS = 60000;            // 基础 30 次，每分钟 +1
+  const MAXQ = 100, REGEN_MS = 60000;           // 基础 100 次，每分钟 +1
   const BONUS = { N: 0, R: 1, SR: 3, SSR: 5 };   // 抽到返还次数
   const FRAG = { N: 0.1, R: 1, SR: 10, SSR: 100 };
   const KEY = "acgnGacha.v2", OLDKEY = "bgmGacha.v1";

@@ -1134,7 +1134,10 @@
           "<span class=\"val\">" + Number(r.value || 0).toLocaleString() + "</span></li>";
       }).join("");
     } catch (e) {
-      $("#boardMsg").textContent = "榜读不到：" + e.message;
+      const m = String(e.message || e);
+      $("#boardMsg").textContent = /read limit|exceeded/i.test(m)
+        ? "今天的免费数据库读取额度用完了（抽卡太狠啦），北京时间 08:00 自动恢复；这期间抽卡、图鉴照常。"
+        : "榜读不到：" + m;
     }
   }
 

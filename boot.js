@@ -1,6 +1,6 @@
-/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
+﻿/* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "33";
+  var APP_V = "34";
   // 卡池数据的版本戳：数据一变就改这个数，SW 的 cache-first 才会换 key 重新下
   // （2026-12-05：只改 VER 不换数据 URL 的话，老缓存会把旧的「作品/登场时间」一直发下去）
   var DATA_V = "30";
@@ -18,6 +18,8 @@
   ];
   // 源顺序按「国内直连实测」排：cdn.jsdelivr.net 国内 DNS 污染 0/3 打不开，已剔除
   var SRCS = [
+    // 本站 Pages 直接发当次构建产物，不经过 jsdelivr 的 @main 分支缓存（那里能缓存 12 小时不刷）
+    "https://helimengbulang.github.io/acgn-gacha/",
     "https://fastly.jsdelivr.net/gh/helimengbulang/acgn-gacha@main/",     // 1.14s / 1.2MB
     "https://gcore.jsdelivr.net/gh/helimengbulang/acgn-gacha@main/",      // 1.95s
     "https://testingcf.jsdelivr.net/gh/helimengbulang/acgn-gacha@main/",  // 2.05s
@@ -222,3 +224,4 @@
 
   render();
 })();
+

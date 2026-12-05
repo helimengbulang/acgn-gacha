@@ -541,3 +541,10 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 .dex-other-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .dex-other-info b { font-size: 1.05rem; color: #3d3a33; }
 .dex-other .acct-av { cursor: pointer; }
+
+/* ---- v52：忘记密码 ---- */
+.acct-forgot{display:flex;justify-content:flex-end;margin:-2px 0 2px}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-size:13px;color:#3a6ea5;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.linkbtn:hover{color:#2f5c8c}
+.acct-reset{display:flex;flex-direction:column;gap:10px;margin-top:4px;padding:12px 14px;border-radius:12px;background:#f7f4ed;border:1px solid #ece6da}
+.acct-reset[hidden]{display:none}

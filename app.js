@@ -934,14 +934,43 @@
       acctMsg("发信中…");
       const j = await api("/api/code", { email: em });
       $("#codeRow").hidden = false;
+      $("#resetBox").hidden = false;
       if (j.dev) {
-        /* 邮件服务还没开通：验证码直接给到页面上，填好就自动登录 */
         $("#acctCode").value = j.code;
-        acctMsg("邮件服务还没开通，验证码直接显示：" + j.code + "，正在登录…");
-        await codeLogin();
+        acctMsg("邮件服务还没开通，验证码直接显示：" + j.code + "，填好新密码点「重置密码」");
       } else {
         acctMsg("验证码已发到邮箱，10 分钟内有效");
       }
+    } catch (e) { acctMsg(e.message); }
+  }
+
+  function showReset(on) {
+    $("#resetBox").hidden = !on;
+    $("#acctForgot").hidden = on;
+    $("#pwRow").hidden = on;
+    $("#acctLogin").hidden = on;
+    $("#acctReg").hidden = on;
+    acctMsg(on
+      ? "填邮箱 → 点「发送验证码」→ 收验证码和新密码 → 重置密码。邮件服务还没开通时，验证码会直接显示在下面。"
+      : "登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。");
+    if (on) $("#acctCode").value = "";
+    $("#resetPw").value = "";
+  }
+
+  async function resetPassword() {
+    const em = ($("#acctMail").value || "").trim();
+    const code = ($("#acctCode").value || "").trim();
+    const pw = $("#resetPw").value || "";
+    if (!em) return acctMsg("先填邮箱");
+    if (!code) return acctMsg("先点「发送验证码」拿验证码");
+    if (pw.length < 6) return acctMsg("新密码至少 6 位");
+    try {
+      acctMsg("重置中…");
+      await api("/api/reset", { email: em, code, pw });
+      showReset(false);
+      $("#acctPw").value = "";
+      acctMsg("密码改好了，用新密码登录");
+      toast("密码已重置");
     } catch (e) { acctMsg(e.message); }
   }
 
@@ -1124,24 +1153,13 @@
       } catch (e) { acctMsg(e.message); }
     });
 
-    /* 登录方式切换：邮箱+密码 / 邮箱验证码 */
-    $$("#loginCard .seg-b").forEach(b => b.addEventListener("click", () => {
-      const code = b.dataset.mode === "code";
-      $$("#loginCard .seg-b").forEach(x => x.classList.toggle("on", x === b));
-      $("#pwRow").hidden = code;
-      $("#codeRow").hidden = !code;
-      $("#acctLogin").hidden = code;
-      $("#acctReg").hidden = code;
-      $("#acctCodeIn").hidden = !code;
-      acctMsg(code
-        ? "填邮箱 → 点「发验证码」。邮件服务还没开通时，验证码会直接显示并自动登录；开通过就直接发到邮箱。"
-        : "登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。");
-    }));
 
     $("#acctLogin").addEventListener("click", () => doAuth("login"));
     $("#acctReg").addEventListener("click", () => doAuth("reg"));
     $("#acctSend").addEventListener("click", sendCode);
-    $("#acctCodeIn").addEventListener("click", codeLogin);
+    $("#acctForgot").addEventListener("click", () => showReset(true));
+    $("#resetBack").addEventListener("click", () => showReset(false));
+    $("#resetDo").addEventListener("click", resetPassword);
     $("#acctQuit").addEventListener("click", async () => {
       try { await api("/api/logout", {}); } catch (e) { /* 退不掉也照退本地 */ }
       ACCT = { token: "", user: null }; saveAcct(); paintAcct(); acctMsg("已退出");

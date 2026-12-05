@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
 
@@ -93,23 +93,26 @@
         <div class="acct-name-row"><b id="acctName">未登录</b></div>
         <div class="acct-sub" id="acctStat">登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽</div>
         <div id="acctForm" class="acct-form">
-          <div class="seg">
-            <button class="seg-b on" data-mode="pw" type="button">邮箱 + 密码</button>
-            <button class="seg-b" data-mode="code" type="button">邮箱验证码</button>
-          </div>
           <label class="fld"><span>邮箱</span><input id="acctMail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" /></label>
           <label class="fld" id="pwRow"><span>密码</span><input id="acctPw" type="password" autocomplete="current-password" placeholder="至少 6 位" /></label>
-          <div class="fld" id="codeRow" hidden>
-            <span>验证码</span>
-            <div class="fld-in">
-              <input id="acctCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" />
-              <button id="acctSend" class="btn ghost small" type="button">发验证码</button>
-            </div>
-          </div>
           <div class="row acct-btns">
             <button id="acctLogin" class="btn" type="button">登录</button>
             <button id="acctReg" class="btn ghost" type="button">注册</button>
-            <button id="acctCodeIn" class="btn" type="button" hidden>验证码登录</button>
+          </div>
+          <div class="acct-forgot"><button id="acctForgot" class="linkbtn" type="button">忘记密码？</button></div>
+          <div class="acct-reset" id="resetBox" hidden>
+            <div class="fld" id="codeRow">
+              <span>邮箱验证码</span>
+              <div class="fld-in">
+                <input id="acctCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" />
+                <button id="acctSend" class="btn ghost small" type="button">发送验证码</button>
+              </div>
+            </div>
+            <label class="fld"><span>新密码</span><input id="resetPw" type="password" autocomplete="new-password" placeholder="至少 6 位" /></label>
+            <div class="row acct-btns">
+              <button id="resetDo" class="btn" type="button">重置密码</button>
+              <button id="resetBack" class="btn ghost" type="button">返回登录</button>
+            </div>
           </div>
           <p class="hint" id="acctMsg">登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。</p>
         </div>
@@ -245,7 +248,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=50"></script>
+<script src="boot.js?v=52"></script>
 </body>
 </html>
 

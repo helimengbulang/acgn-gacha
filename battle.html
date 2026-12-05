@@ -101,11 +101,25 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 .stamcard .me{font-size:11px;background:#2f6fa8;color:#fff;border-radius:999px;padding:1px 7px;font-weight:700}
 .stamcard.r .me{background:#b03a26}
 .deckbar{grid-column:1/-1}
-.deckgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:10px}
+.deckgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:10px;max-height:320px;overflow:auto;padding:4px 6px 4px 0}
 .dcard{border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--paper);cursor:pointer;font-size:12px;color:var(--ink2);line-height:1.5}
 .dcard b{display:block;font-size:13px;color:var(--ink);margin-bottom:2px}
 .dcard.on{border-color:#d9b552;box-shadow:0 0 0 2px rgba(217,181,82,.28);background:#fff9e8}
 .dcard.on b{color:#8a6a12}
+.decklegend{margin-top:8px;font-size:12px;color:var(--ink2)}
+.decklegend i{display:inline-block;width:22px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 4px 0 12px;border:1px solid var(--line)}
+.decklegend i.g{background:linear-gradient(180deg,#fffdf4,#ffeb9e);border-color:#e0be5c}
+.decklegend i.c{background:linear-gradient(90deg,#ff6b6b,#ffd93d,#5cd68a,#4d96ff,#c77dff)}
+.decklegend i.x{background:#efede6}
+.dcard.ssr{border-color:#e0be5c;background:linear-gradient(180deg,#fffdf4,#fff3d0)}
+.dcard.ssr b{color:#8a6a12}
+.dcard.ssr.on{border-color:#c99a1e;box-shadow:0 0 0 2px rgba(201,154,30,.45);background:linear-gradient(180deg,#fff8dc,#ffe9a8)}
+.dcard.ur{border:2px solid transparent;background:linear-gradient(var(--paper),var(--paper)) padding-box,linear-gradient(135deg,#ff6b6b,#ffd93d,#5cd68a,#4d96ff,#c77dff) border-box}
+.dcard.ur b{background:linear-gradient(90deg,#e2503f,#c58c00,#2f8f46,#2f6fa8,#8a4fd0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dcard.ur.on{box-shadow:0 0 0 2px rgba(199,125,255,.4)}
+.dcard.lock{opacity:.55;filter:grayscale(1);cursor:not-allowed;background:#f4f2ec}
+.dcard.lock b{color:#8d8a82}
+.dcard.lock:hover{border-color:var(--line)}
 .logbox{font-size:12px;max-height:190px;overflow:auto;color:var(--ink2)}
 .logbox div{padding:2px 0;border-bottom:1px dotted #eee4cd}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(43,36,24,.93);color:#fff8e6;
@@ -139,6 +153,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       <div class="deckgrid" id="deckPick"><div class="hint">登录后这里会列出你能上场的卡</div></div>
       <div class="row" style="margin-top:10px">
         <span class="hint" id="deckHint"></span>
+        <div class="decklegend"><i class="g"></i>你的 SSR<i class="c"></i>你的 UR<i class="x"></i>还没抽到（不能选）</div>
       </div>
     </div>
     <div class="card lob">
@@ -301,7 +316,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   }
 
   /* ---------- 大厅 + 选卡 ---------- */
-  var DECK = { mine: [], pick: [] };   // mine = 我自己有的 SSR/UR；pick = 勾了要带进场的
+  var DECK = { mine: [], pick: [], byId: {} };   /* patch88: byId = 池卡 id → 卡信息 */   // mine = 我自己有的 SSR/UR；pick = 勾了要带进场的
   function pickStore(v){
     try{
       if (v === undefined) return JSON.parse(localStorage.getItem("acgnBattle.deck") || "null");
@@ -312,20 +327,23 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   function paintPick(){
     var box = $("#deckPick"); box.innerHTML = "";
     if (!DECK.mine.length){
-      box.innerHTML = '<div class="hint">你还没有 SSR / UR 卡 —— 先去抽卡，抽到了这里就会出现</div>';
+      box.innerHTML = '<div class="hint">你还没有 SSR / UR 卡 —— 下面灰色的是这个模式能用的卡，抽到了就会亮起来</div>';
       $("#deckHint").textContent = "";
       return;
     }
     DECK.mine.forEach(function(c){
+      var have = !!c.owned;
+      var isUr = Number(c.tier) >= 4;
       var d = document.createElement("div");
-      d.className = "dcard" + (DECK.pick.indexOf(c.key) >= 0 ? " on" : "");
-      d.dataset.key = c.key;
+      d.className = "dcard" + (have ? (isUr ? " ur" : " ssr") : " lock") + (DECK.pick.indexOf(c.id) >= 0 ? " on" : "");
+      d.dataset.id = c.id;
       d.innerHTML = "<b>" + c.name + "</b>" + c.type + " · 伤 " + c.dmg + " 移 " + c.spd + " 距 " + c.range + " 血 " + c.hp;
-      d.title = c.skill || "";
+      d.title = (have ? (isUr ? "UR（你有）" : "SSR（你有）") : "还没抽到，不能选") + (c.skill ? " · " + c.skill : "");
       d.addEventListener("click", function(){
-        var i = DECK.pick.indexOf(c.key);
+        if (!have) { toast("「" + c.name + "」你还没抽到，先去抽卡"); return; }
+        var i = DECK.pick.indexOf(c.id);
         if (i >= 0) DECK.pick.splice(i, 1);
-        else { if (DECK.pick.length >= 8) return toast("最多带 8 张"); DECK.pick.push(c.key); }
+        else { if (DECK.pick.length >= 8) return toast("最多带 8 张"); DECK.pick.push(c.id); }
         pickStore(DECK.pick); paintPick();
       });
       box.appendChild(d);
@@ -335,9 +353,11 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   async function loadMyCards(){
     var r = await api("/api/room/mycards");
     DECK.mine = (r.status === 200 && r.j && r.j.cards) || [];
+    DECK.byId = {};
+    DECK.mine.forEach(function (c) { DECK.byId[c.id] = c; });
     var saved = pickStore();
     if (saved && saved.length) DECK.pick = saved.filter(function(k){
-      return DECK.mine.some(function(c){ return c.key === k; });
+      return DECK.mine.some(function(c){ return c.id === k && c.owned; });
     });
     paintPick();
   }
@@ -468,7 +488,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   function unitEl(u){
     var d = document.createElement("div");
     d.className = "unit " + (u.side==="blue"?"b":"r") + (u.acted?" done":"") + (UI.mode==="unit"&&UI.uid===u.uid?" sel":"");
-    var def = CARDS[u.card] || {};
+    var def = CARDS[u.key] || DECK.byId[u.card] || {};
     d.innerHTML = '<div class="nm">'+ (u.name||def.name||u.card) +'</div>'+
       '<div>'+u.hp+'/'+u.hpMax+'</div>'+
       '<div class="hpbar"><i style="width:'+Math.max(0,Math.round(u.hp/u.hpMax*100))+'%"></i></div>';
@@ -497,7 +517,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var hand = (R.st && R.mySide && R.st.sides[R.mySide] && R.st.sides[R.mySide].hand) || [];
     if (!hand.length){ box.innerHTML = '<div class="hint">手牌空了（都在场上或已阵亡回手）</div>'; }
     hand.forEach(function(cid){
-      var def = CARDS[cid] || {name:cid,type:"?",dmg:0,spd:0,range:0,hp:0};
+      var def = DECK.byId[cid] || CARDS[cid] || {name:cid,type:"?",dmg:0,spd:0,range:0,hp:0};
       var d = document.createElement("div");
       d.className = "hcard" + (UI.mode==="place" && UI.card===cid ? " sel":"");
       d.innerHTML = '<div class="n">'+def.name+'</div><div class="t">'+def.type+'</div>'+
@@ -546,11 +566,11 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     $("#skBtn").disabled = !(can && UI.mode==="unit" && UI.uid);
     var u = UI.mode==="unit" && R.st ? (R.st.units||[]).filter(function(v){ return v.uid===UI.uid; })[0] : null;
     if (u){
-      var def = CARDS[u.card] || {};
+      var def = CARDS[u.key] || DECK.byId[u.card] || {};
       var left = u.spd;
       $("#opsHint").textContent = u.name+" · 血 "+u.hp+"/"+u.hpMax+" · 移动 "+left+" 格 · 射程 "+u.range+(u.acted?" · 这回合已动过":"")+" ｜ "+((def.skill)||"");
     } else if (UI.mode==="place"){
-      $("#opsHint").textContent = "点自己前两行的空格，把「"+((CARDS[UI.card]||{}).name||UI.card)+"」放上去（10 体力）";
+      $("#opsHint").textContent = "点自己前两行的空格，把「"+((DECK.byId[UI.card]||{}).name||UI.card)+"」放上去（10 体力）";
     } else {
       $("#opsHint").textContent = "点自己的卡 → 点空格移动 / 点敌人攻击 / 按钮放技能";
     }
@@ -606,9 +626,9 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     if (UI.mode!=="unit" || !UI.uid) return toast("先点一张自己的卡");
     var u = (R.st.units||[]).filter(function(v){ return v.uid===UI.uid; })[0];
     if (!u) return;
-    var def = CARDS[u.card] || {};
-    if (["kurisu","azusa"].indexOf(u.card)>=0){ UI.mode="skill"; toast("点一名友方卡牌作为技能目标"); updateOps(); return; }
-    if (u.card==="subaru"){ UI.mode="skill"; toast("先点敌方卡牌，再点它旁边的一格"); updateOps(); return; }
+    var def = CARDS[u.key] || DECK.byId[u.card] || {};
+    if (["kurisu","azusa"].indexOf(u.key)>=0){ UI.mode="skill"; toast("点一名友方卡牌作为技能目标"); updateOps(); return; }
+    if (u.key==="subaru"){ UI.mode="skill"; toast("先点敌方卡牌，再点它旁边的一格"); updateOps(); return; }
     act({ k:"skill", uid:UI.uid }).then(function(ok){ if(ok) clearSel(); });
   });
 

@@ -759,7 +759,10 @@
     return j;
   }
 
-  const acctMsg = t => { const el = $("#acctMsg"); if (el) el.textContent = t; };
+  const acctMsg = t => {
+    const a = $("#acctMsg"); if (a) a.textContent = t;
+    const b = $("#meMsg"); if (b) b.textContent = t;
+  };
 
   /* 头像：本地选图 → canvas 压成 128×128 jpeg，体积小、直接存 D1 */
   function shrinkImage(file, size, q) {
@@ -784,15 +787,34 @@
     });
   }
 
+  /* 资料卡平时收起：只有点「编辑个人信息」才展开 */
+  function openEdit() {
+    const card = $("#meCard"), entry = $("#meEntry"), panel = $("#editPanel");
+    if (card) card.hidden = false;
+    if (entry) entry.hidden = true;
+    if (panel) panel.hidden = false;
+    const row = $("#acctEditRow"); if (row) row.hidden = false;
+    const inp = $("#acctNameInput");
+    if (inp) { inp.value = (ACCT.user && ACCT.user.name) || ""; inp.focus(); }
+  }
+  function closeEdit() {
+    const card = $("#meCard"), entry = $("#meEntry"), panel = $("#editPanel");
+    if (card) card.hidden = true;
+    if (panel) panel.hidden = true;
+    const row = $("#acctEditRow"); if (row) row.hidden = true;
+    if (entry) entry.hidden = !(ACCT.token && ACCT.user);
+    const msg = $("#meMsg"); if (msg) msg.textContent = "";
+  }
+
   function paintAcct() {
-    const form = $("#acctForm");
     const on = !!(ACCT.token && ACCT.user);
     const name = on ? (ACCT.user.name || "无名") : "未登录";
-    $("#acctName").textContent = name;
-    if (form) form.hidden = on;
-    ["#acctQuit", "#acctEditBtn", "#acctStats"].forEach(sel => {
-      const el = $(sel); if (el) el.hidden = !on;
-    });
+    const form = $("#acctForm"); if (form) form.hidden = on;
+    const loginCard = $("#loginCard"); if (loginCard) loginCard.hidden = on;
+    const entry = $("#meEntry"), cardEl = $("#meCard");
+    if (entry) entry.hidden = !on || !!(cardEl && cardEl.hidden === false);
+    if ($("#acctName")) $("#acctName").textContent = name;
+    if ($("#acctName2")) $("#acctName2").textContent = name;
     const img = $("#acctAvatarImg"), txt = $("#acctAvatarTxt"), box = $("#acctAvatar");
     const url = on && ACCT.user.avatar ? ACCT.user.avatar : "";
     if (img) {
@@ -800,7 +822,14 @@
     }
     if (txt) { txt.hidden = !!url; txt.textContent = name.slice(0, 1); }
     if (box) box.classList.toggle("has", !!url);
-    if (!on) { $("#acctStat").textContent = "登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽"; const ep = $("#editPanel"); if (ep) ep.hidden = true; $("#acctEditRow").hidden = true; }
+    if (!on) {
+      closeEdit();
+      if ($("#acctStat")) $("#acctStat").textContent = "登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽";
+      if ($("#acctStat2")) $("#acctStat2").textContent = "";
+      const st = $("#acctStats"); if (st) st.hidden = true;
+    } else {
+      const st = $("#acctStats"); if (st) st.hidden = false;
+    }
   }
 
   /* 服务器持有表 → 本地存档（[card, tier, n]） */
@@ -828,8 +857,10 @@
       put("#stPulls", st.pulls || 0);
       put("#stCollect", st.collected || 0);
       put("#stBest", st.bestTier || "—");
-      $("#acctStat").textContent =
+      const statTxt =
         "积分按每张卡的最高阶算一次：N 1 · R 5 · SR 50 · SSR 600 · UR 10000（重复不算）";
+      if ($("#acctStat")) $("#acctStat").textContent = statTxt;
+      if ($("#acctStat2")) $("#acctStat2").textContent = statTxt;
     } catch (e) {
       if (/401/.test(e.message)) { ACCT = { token: "", user: null }; saveAcct(); paintAcct(); }
       acctMsg("服务器：" + e.message);
@@ -1002,18 +1033,9 @@
     });
 
     /* 改名 */
-    $("#acctEditBtn").addEventListener("click", () => {
-      const ep = $("#editPanel"); if (ep) ep.hidden = false;
-      const row = $("#acctEditRow");
-      row.hidden = false;
-      $("#acctNameInput").value = ACCT.user ? ACCT.user.name : "";
-      $("#acctNameInput").focus();
-    });
+    $("#acctEditBtn").addEventListener("click", () => { openEdit(); });
     $("#acctNameCancel").addEventListener("click", () => { $("#acctEditRow").hidden = true; });
-    $("#editClose").addEventListener("click", () => {
-      $("#editPanel").hidden = true;
-      $("#acctEditRow").hidden = true;
-    });
+    $("#editClose").addEventListener("click", () => { closeEdit(); });
     $("#acctNameSave").addEventListener("click", async () => {
       const name = ($("#acctNameInput").value || "").trim();
       if (name.length < 2) return acctMsg("昵称至少 2 个字");

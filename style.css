@@ -501,3 +501,9 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 .acct-panel[hidden] { display: none; }
 .acct-panel-head { display: flex; align-items: center; justify-content: space-between; color: #4a463d; font-size: 14px; }
 .acct-panel-row { align-items: center; gap: 10px; flex-wrap: wrap; }
+/* v41：我的页只留一个入口，资料卡点「编辑个人信息」才展开 */
+#meEntry { display:flex; align-items:center; justify-content:center; gap:10px; padding:20px 16px; border-radius:14px; background:linear-gradient(165deg,#ffffff,#fbf9f4); border:1px solid #ddd8cd; box-shadow:0 8px 22px rgba(120,104,80,.07); }
+#meEntry[hidden] { display:none; }
+#meCard[hidden], #loginCard[hidden] { display:none; }
+#meCard .acct-stats { margin-top:10px; }
+#meMsg:empty { display:none; }

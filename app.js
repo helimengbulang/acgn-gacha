@@ -656,8 +656,8 @@
   }
 
   /* ---------- 事件 ---------- */
-  $$(".tab").forEach(t => t.addEventListener("click", () => {
-    $$(".tab").forEach(x => x.classList.toggle("on", x === t));
+  $$$(".tab").forEach(t => t.addEventListener("click", () => {
+    $$$(".tab").forEach(x => x.classList.toggle("on", x === t));
     $$(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + t.dataset.view));
     if (t.dataset.view === "dex") renderDex();
   }));
@@ -983,7 +983,7 @@
 
   /* ---------- 视图切换 / 头像大图 / 玩家主页 ---------- */
   function switchView(v) {
-    $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
+    $$$(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
     $$(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
     if (v === "board") renderBoard();
     if (v === "dex" && ACCT.token) refreshMe();
@@ -1088,7 +1088,7 @@
       boardBy = b.dataset.by;
       renderBoard();
     }));
-    $(".tab").forEach(t => t.addEventListener("click", () => {
+    $$(".tab").forEach(t => t.addEventListener("click", () => {
       if (t.dataset.view === "board") renderBoard();
       if (t.dataset.view === "dex" && ACCT.token) refreshMe();
     }));

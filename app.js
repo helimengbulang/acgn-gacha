@@ -922,6 +922,7 @@
       const j = await api(kind === "reg" ? "/api/reg" : "/api/login", body);
       ACCT = { token: j.token, user: j.user }; saveAcct(); paintAcct();
       acctMsg("已登录：" + j.user.name);
+      toast("已登录：" + j.user.name);
       await refreshMe(); renderBoard();
     } catch (e) { acctMsg(e.message); }
   }
@@ -933,8 +934,14 @@
       acctMsg("发信中…");
       const j = await api("/api/code", { email: em });
       $("#codeRow").hidden = false;
-      acctMsg(j.dev ? ("开发模式：验证码 " + j.code + "（线上会发到邮箱）") : "验证码已发到邮箱，10 分钟内有效");
-      if (j.dev) $("#acctCode").value = j.code;
+      if (j.dev) {
+        /* 邮件服务还没开通：验证码直接给到页面上，填好就自动登录 */
+        $("#acctCode").value = j.code;
+        acctMsg("邮件服务还没开通，验证码直接显示：" + j.code + "，正在登录…");
+        await codeLogin();
+      } else {
+        acctMsg("验证码已发到邮箱，10 分钟内有效");
+      }
     } catch (e) { acctMsg(e.message); }
   }
 
@@ -947,6 +954,7 @@
       const j = await api("/api/login", { email: em, code });
       ACCT = { token: j.token, user: j.user }; saveAcct(); paintAcct();
       acctMsg("已登录：" + j.user.name);
+      toast("已登录：" + j.user.name);
       await refreshMe(); renderBoard();
     } catch (e) { acctMsg(e.message); }
   }
@@ -1125,6 +1133,9 @@
       $("#acctLogin").hidden = code;
       $("#acctReg").hidden = code;
       $("#acctCodeIn").hidden = !code;
+      acctMsg(code
+        ? "填邮箱 → 点「发验证码」。邮件服务还没开通时，验证码会直接显示并自动登录；开通过就直接发到邮箱。"
+        : "登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。");
     }));
 
     $("#acctLogin").addEventListener("click", () => doAuth("login"));

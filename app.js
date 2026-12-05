@@ -360,6 +360,9 @@
     const shownTier = opts.tier || tierOf(card.id);   // 合成升阶后按新阶位显示
     const el = document.createElement("div");
     el.className = "card t-" + shownTier;
+    el.dataset.cid = card.id;
+    if (selMode) el.classList.add("sel-mode");
+    if (selMode && sel.has(card.id)) el.classList.add("selon");
     const img = document.createElement("img");
     setArt(img, card.id, "medium", () => el.classList.add("noart"), opts.thumb || 180, shownTier);
     if (img.complete && img.naturalWidth) img.classList.add("ok");
@@ -390,7 +393,15 @@
       '<div class="cwork">' + esc(card.work || "—") + "</div>" +
       '<div class="cdate">' + fmtDate(card.date) + " 首次登场</div>";
     el.appendChild(media); el.appendChild(info);
-    el.addEventListener("click", () => openModal(card));
+    el.addEventListener("click", () => {
+      if (selMode) {
+        if (!copies(card.id)) { toast("这张还没有，选不了"); return; }
+        toggleSel(card.id);
+        el.classList.toggle("selon", sel.has(card.id));
+        return;
+      }
+      openModal(card);
+    });
     return el;
   }
 
@@ -642,14 +653,34 @@
     });
 
     const fb = box.querySelector("#mFrag");
-    if (fb) fb.addEventListener("click", () => {
+    if (fb) fb.addEventListener("click", async () => {
       if (VIEWSRC) { toast("这是别人的图鉴，只能看"); return; }
-      const cc = tcOf(card.id), from = topIdx(card.id);
-      cc[from]--;
-      S.frags += FRAG[ORDER[from]] || 0;
-      if (cc.every(x => x <= 0)) delete S.owned[card.id];
-      save(); renderStat(); renderDex(); close();
-      toast("分解完成，碎片 +" + FRAG[ORDER[from]]);
+      const from = topIdx(card.id), gain = FRAG[ORDER[from]] || 0;
+      const drop1 = () => {
+        const cc = tcOf(card.id);
+        if (cc) {
+          cc[from] = Math.max(0, (cc[from] || 0) - 1);
+          if (cc.every(x => x <= 0)) delete S.owned[card.id];
+        }
+      };
+      if (!ACCT.token) {
+        drop1(); S.frags += gain;
+        save(); renderStat(); renderDex(); close();
+        toast("分解完成，碎片 +" + gain);
+        return;
+      }
+      fb.disabled = true;
+      try {
+        const r = await api("/api/scrap", { cards: [card.id] }, 15000);
+        drop1();
+        if (r.frags != null) S.frags = Number(r.frags) || 0;
+        if (r.stats) applyLevel(r.stats);
+        save(); renderStat(); renderDex(); close();
+        toast("分解完成，碎片 +" + (r.frag == null ? gain : r.frag));
+      } catch (e) {
+        fb.disabled = false;
+        toast("分解失败：" + errText(e));
+      }
     });
     const gb = box.querySelector("#mGift");
     if (gb) gb.addEventListener("click", () => {
@@ -710,8 +741,58 @@
     S.lv = Number(st.lv) || 0;
     S.score = Number(st.score || 0);
     S.lvNeed = Number(st.need || 0);
+    if (st.frags != null) S.frags = Number(st.frags) || 0;
     save();
     renderStat();
+  }
+
+  /* ---------- 批量分解（多选） ---------- */
+  let selMode = false;
+  const sel = new Set();
+  const selVal = id => FRAG[ORDER[topIdx(id)]] || 0;
+  const selTotal = () => { let x = 0; sel.forEach(id => { x += selVal(id); }); return x; };
+  function renderSelBar() {
+    const bar = $("#selBar");
+    if (!bar) return;
+    bar.hidden = !selMode;
+    $("#bulkBtn").classList.toggle("onp", selMode);
+    if (!selMode) return;
+    $("#selCount").textContent = "已选 " + sel.size + " 张";
+    $("#selFrag").textContent = "≈ " + selTotal().toLocaleString() + " 碎片";
+    $("#selDo").disabled = !sel.size;
+  }
+  function toggleSel(id) {
+    if (sel.has(id)) sel.delete(id); else sel.add(id);
+    renderSelBar();
+  }
+  function setSelMode(on) {
+    selMode = !!on; sel.clear();
+    renderSelBar(); renderDex();
+    if (selMode) toast("点卡片多选，选好点「分解」");
+  }
+  async function bulkScrap() {
+    if (!sel.size) return;
+    const gain = selTotal();
+    const ids = Array.from(sel);
+    $("#selDo").disabled = true;
+    try {
+      const r = await api("/api/scrap", { cards: ids }, 20000);
+      (r.list || []).forEach(it => {
+        const cc = tcOf(it.card);
+        if (!cc) return;
+        const from = topIdx(it.card);
+        cc[from] = Math.max(0, (cc[from] || 0) - 1);
+        if (cc.every(x => x <= 0)) delete S.owned[it.card];
+      });
+      if (r.frags != null) S.frags = Number(r.frags) || 0;
+      if (r.stats) applyLevel(r.stats);
+      save(); renderStat();
+      selMode = false; sel.clear(); renderSelBar(); renderDex();
+      toast("分解 " + (r.count || 0) + " 张，碎片 +" + (r.frag == null ? gain : r.frag).toLocaleString());
+    } catch (e) {
+      toast("分解失败：" + errText(e));
+      renderSelBar();
+    }
   }
 
   function renderStat() {
@@ -764,6 +845,21 @@
   });
   $("#prev").addEventListener("click", () => { page--; renderDex(); });
   $("#next").addEventListener("click", () => { page++; renderDex(); });
+
+  $("#bulkBtn").addEventListener("click", () => setSelMode(!selMode));
+  $("#selAll").addEventListener("click", () => {
+    document.querySelectorAll("#dexgrid .card").forEach(el => {
+      const id = Number(el.dataset.cid);
+      if (id && copies(id)) { sel.add(id); el.classList.add("selon"); }
+    });
+    renderSelBar();
+  });
+  $("#selNone").addEventListener("click", () => {
+    sel.clear(); renderSelBar();
+    document.querySelectorAll("#dexgrid .card.selon").forEach(el => el.classList.remove("selon"));
+  });
+  $("#selDo").addEventListener("click", () => { bulkScrap(); });
+  $("#selExit").addEventListener("click", () => setSelMode(false));
 
   $("#ownedOnly").addEventListener("click", () => {
     filt.ownedOnly = !filt.ownedOnly;

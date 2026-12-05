@@ -550,4 +550,8 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 .acct-reset{display:flex;flex-direction:column;gap:10px;margin-top:4px;padding:12px 14px;border-radius:12px;background:#f7f4ed;border:1px solid #ece6da}
 .acct-reset[hidden]{display:none}
 #statLv{color:#ffcf70;font-weight:700;letter-spacing:.3px}
+.card.sel-mode{cursor:copy}
+.card.sel-mode.selon{outline:3px solid #ffcf70;outline-offset:-3px;box-shadow:0 0 0 2px rgba(255,207,112,.28)}
+.selbar{position:sticky;bottom:8px;z-index:6;background:rgba(18,18,22,.86);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px 10px;backdrop-filter:blur(6px)}
+.selbar .hint{margin:0 6px 0 0;color:#ffcf70;font-weight:600}
 .acct-stats .st.lv b{color:#ffcf70}

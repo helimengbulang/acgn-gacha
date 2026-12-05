@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=71">
+<link rel="stylesheet" href="style.css?v=72">
 </head>
 <body>
 
@@ -208,6 +208,16 @@
       <button class="chip" data-pool="male">男池</button>
       <button class="chip" data-pool="female">女池</button>
       <button class="chip" data-pool="other">其他</button>
+      <button id="bulkBtn" class="chip" title="多选批量分解成碎片">批量分解</button>
+    </div>
+
+    <div class="bar selbar" id="selBar" hidden>
+      <span id="selCount" class="hint">已选 0 张</span>
+      <span id="selFrag" class="hint">≈ 0 碎片</span>
+      <button id="selAll" class="btn ghost small">全选本页</button>
+      <button id="selNone" class="btn ghost small">清空</button>
+      <button id="selDo" class="btn alt small">分解</button>
+      <button id="selExit" class="btn ghost small">退出</button>
     </div>
 
     <div id="dexgrid" class="grid"></div>
@@ -257,7 +267,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=71"></script>
+<script src="boot.js?v=72"></script>
 </body>
 </html>
 

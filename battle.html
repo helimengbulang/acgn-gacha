@@ -337,8 +337,8 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       var d = document.createElement("div");
       d.className = "dcard" + (have ? (isUr ? " ur" : " ssr") : " lock") + (DECK.pick.indexOf(c.id) >= 0 ? " on" : "");
       d.dataset.id = c.id;
-      d.innerHTML = "<b>" + c.name + "</b>" + c.type + " · 伤 " + c.dmg + " 移 " + c.spd + " 距 " + c.range + " 血 " + c.hp;
-      d.title = (have ? (isUr ? "UR（你有）" : "SSR（你有）") : "还没抽到，不能选") + (c.skill ? " · " + c.skill : "");
+      d.innerHTML = "<b>" + c.name + "</b>" + (c.placeholder ? "数值待定（等你给）" : (c.type + " · 伤 " + c.dmg + " 移 " + c.spd + " 距 " + c.range + " 血 " + c.hp));
+      d.title = (have ? (isUr ? "UR（你有）" : "SSR（你有）") : "还没抽到，不能选") + (c.placeholder ? " · 数值还没定，等鱼主人给" : (c.skill ? " · " + c.skill : ""));
       d.addEventListener("click", function(){
         if (!have) { toast("「" + c.name + "」你还没抽到，先去抽卡"); return; }
         var i = DECK.pick.indexOf(c.id);

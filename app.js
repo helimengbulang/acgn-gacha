@@ -60,7 +60,8 @@
     return o.c;
   };
   const baseIdx = id => TR[(byId.get(id) || {}).tier] || 0;
-  const topIdx = id => { const c = tcOf(id); if (!c) return 0; for (let i = c.length - 1; i >= 0; i--) if (c[i] > 0) return i; return 0; };
+  /* 没抽到的卡也要按它本来的阶位显示（图鉴看整池时全靠这个兜底） */
+  const topIdx = id => { const c = tcOf(id); if (!c) return baseIdx(id); for (let i = c.length - 1; i >= 0; i--) if (c[i] > 0) return i; return baseIdx(id); };
   /* 这张卡现在实际是几阶：有高阶就按最高那一阶显示（UR 之后不再升） */
   const tierOf = id => ORDER[topIdx(id)];
   const upOf = id => Math.max(0, topIdx(id) - baseIdx(id));

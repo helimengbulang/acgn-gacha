@@ -194,15 +194,22 @@
     return cards[Math.floor(Math.random() * TOTAL)];
   }
 
-  function doPull(n) {
+  async function doPull(n) {
     if (stage.open) return;
     regen();
     if (S.quota < n) { toast("可抽次数不够，等一下或拆卡换抽"); return; }
     S.quota -= n;
     S.pulls += n;
+    /* 登录了就让服务器抽（榜单只认服务端算出来的）；没登录 / 服务器挂了就本地抽，只是不上榜 */
+    let got = null;
+    if (ACCT.token) {
+      try { got = (await api("/api/pull", { n })).cards; }
+      catch (e) { toast("服务器没应答，这次只在本地记"); }
+    }
     const out = [];
     for (let i = 0; i < n; i++) {
-      const card = rollOne();
+      const card = got && got[i] ? byId.get(got[i].id) : rollOne();
+      if (!card) continue;
       const isNew = !S.owned[card.id];
       const before = isNew ? 0 : rawCount(card.id);
       if (isNew) S.owned[card.id] = { c: zeroC(), t: Date.now() };
@@ -572,9 +579,14 @@
     box.querySelector("#mClose").addEventListener("click", close);
 
     const mb = box.querySelector("#mMerge");
-    if (mb) mb.addEventListener("click", () => {
+    if (mb) mb.addEventListener("click", async () => {
       const cc = tcOf(card.id), from = mergeIdx(card.id);
       if (!cc || from < 0) { toast("要 " + MERGE_N + " 张一样的才合得动"); return; }
+      /* 登录了就让服务器扣（榜上的数只认服务端）；断网退回本地 */
+      if (ACCT.token) {
+        try { await api("/api/merge", { card: card.id }); }
+        catch (e) { toast("服务器没应答：" + e.message); return; }
+      }
       cc[from] -= MERGE_N;
       cc[from + 1] = (cc[from + 1] || 0) + 1;
       save(); renderStat(); renderDex(); close();
@@ -723,6 +735,152 @@
     document.addEventListener(ev, () => {
       const c = ac(); if (c && c.state === "suspended") c.resume();
     }, { passive: true }));
+
+  /* ---------- 账号 / 榜单（服务端记账，才会上榜） ----------
+     不登录也能抽（本地随机、本地存档），只是不进榜。
+     登录后：抽卡/合成走服务器，/api/me?full=1 把整份持有表拉回来覆盖本地。 */
+  const AKEY = "acgnGacha.acct";
+  let ACCT = { token: "", user: null };
+  try { ACCT = JSON.parse(localStorage.getItem(AKEY) || "null") || ACCT; } catch (e) { /* 存档坏了就当没登录 */ }
+  const saveAcct = () => { try { localStorage.setItem(AKEY, JSON.stringify(ACCT)); } catch (e) {} };
+
+  async function api(path, body) {
+    const opt = { method: body ? "POST" : "GET", headers: {} };
+    if (body) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+    if (ACCT.token) opt.headers.Authorization = "Bearer " + ACCT.token;
+    const r = await fetch(path, opt);
+    let j = {};
+    try { j = await r.json(); } catch (e) { /* 非 JSON 就当空 */ }
+    if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+    return j;
+  }
+
+  const acctMsg = t => { const el = $("#acctMsg"); if (el) el.textContent = t; };
+
+  function paintAcct() {
+    const out = $("#acctOut"), form = $("#acctForm");
+    if (!out || !form) return;
+    const on = !!(ACCT.token && ACCT.user);
+    out.hidden = !on;
+    form.hidden = on;
+    if (on) $("#acctName").textContent = ACCT.user.name;
+  }
+
+  /* 服务器持有表 → 本地存档（[card, tier, n]） */
+  function applyOwned(list) {
+    S.owned = {};
+    (list || []).forEach(row => {
+      const id = row[0], tier = row[1] | 0, n = row[2] | 0;
+      if (!n) return;
+      const c = zeroC();
+      c[tier] = n;
+      S.owned[id] = { c, t: Date.now() };
+    });
+    save(); renderStat(); renderDex();
+  }
+
+  async function refreshMe() {
+    if (!ACCT.token) return;
+    try {
+      const j = await api("/api/me?full=1");
+      ACCT.user = j.user; saveAcct(); paintAcct();
+      applyOwned(j.owned);
+      const st = j.stats || {};
+      $("#acctStat").textContent =
+        "累计 " + (st.pulls || 0) + " 抽 · 收集 " + (st.collected || 0) +
+        " 张 · 最好 " + (st.bestTier || "—") + " · SSR+UR " + ((st.ssr || 0) + (st.ur || 0));
+    } catch (e) {
+      if (/401/.test(e.message)) { ACCT = { token: "", user: null }; saveAcct(); paintAcct(); }
+      acctMsg("服务器：" + e.message);
+    }
+  }
+
+  async function doAuth(kind) {
+    const em = ($("#acctMail").value || "").trim();
+    const pw = $("#acctPw").value || "";
+    if (!em) return acctMsg("先填邮箱");
+    try {
+      acctMsg("连接中…");
+      const body = kind === "reg" ? { email: em, pw, name: em.split("@")[0] } : { email: em, pw };
+      const j = await api(kind === "reg" ? "/api/reg" : "/api/login", body);
+      ACCT = { token: j.token, user: j.user }; saveAcct(); paintAcct();
+      acctMsg("已登录：" + j.user.name);
+      await refreshMe(); renderBoard();
+    } catch (e) { acctMsg(e.message); }
+  }
+
+  async function sendCode() {
+    const em = ($("#acctMail").value || "").trim();
+    if (!em) return acctMsg("先填邮箱");
+    try {
+      acctMsg("发信中…");
+      const j = await api("/api/code", { email: em });
+      $("#codeRow").hidden = false;
+      acctMsg(j.dev ? ("开发模式：验证码 " + j.code + "（线上会发到邮箱）") : "验证码已发到邮箱，10 分钟内有效");
+      if (j.dev) $("#acctCode").value = j.code;
+    } catch (e) { acctMsg(e.message); }
+  }
+
+  async function codeLogin() {
+    const em = ($("#acctMail").value || "").trim();
+    const code = ($("#acctCode").value || "").trim();
+    if (!em || !code) return acctMsg("邮箱和验证码都要填");
+    try {
+      acctMsg("验证中…");
+      const j = await api("/api/login", { email: em, code });
+      ACCT = { token: j.token, user: j.user }; saveAcct(); paintAcct();
+      acctMsg("已登录：" + j.user.name);
+      await refreshMe(); renderBoard();
+    } catch (e) { acctMsg(e.message); }
+  }
+
+  let boardBy = "pulls";
+  async function renderBoard() {
+    const ol = $("#boardList");
+    if (!ol) return;
+    try {
+      const j = await api("/api/board?by=" + boardBy);
+      const list = j.list || [];
+      if (!list.length) { ol.innerHTML = ""; $("#boardMsg").textContent = "还没有人上榜，去抽几发。"; return; }
+      $("#boardMsg").textContent = "";
+      ol.innerHTML = list.map((r, i) =>
+        '<li><span class="rk">' + (i + 1) + '</span><b>' + esc(r.name) + '</b><span class="val">' +
+        Number(r.value).toLocaleString() + '</span></li>'
+      ).join("");
+    } catch (e) {
+      $("#boardMsg").textContent = "榜读不到：" + e.message;
+    }
+  }
+
+  /* 只有真后端起得来（同源有 /api/health）才露出「榜 / 账号」页签；
+     纯静态托管（GitHub Pages）上不显示，免得点进去全是报错 */
+  fetch("/api/health").then(r => r.ok).then(ok => {
+    if (!ok) return;
+    const tb = document.querySelector('.tab[data-view="board"]');
+    if (tb) tb.hidden = false;
+  }).catch(() => {});
+
+  if ($("#acctLogin")) {
+    paintAcct();
+    $("#acctLogin").addEventListener("click", () => doAuth("login"));
+    $("#acctReg").addEventListener("click", () => doAuth("reg"));
+    $("#acctSend").addEventListener("click", sendCode);
+    $("#acctCodeIn").addEventListener("click", codeLogin);
+    $("#acctQuit").addEventListener("click", async () => {
+      try { await api("/api/logout", {}); } catch (e) { /* 退不掉也照退本地 */ }
+      ACCT = { token: "", user: null }; saveAcct(); paintAcct(); acctMsg("已退出");
+    });
+    $("#boardFresh").addEventListener("click", renderBoard);
+    $$("#view-board .chip").forEach(b => b.addEventListener("click", () => {
+      $$("#view-board .chip").forEach(x => x.classList.toggle("onb", x === b));
+      boardBy = b.dataset.by;
+      renderBoard();
+    }));
+    $$(".tab").forEach(t => t.addEventListener("click", () => {
+      if (t.dataset.view === "board") { renderBoard(); if (ACCT.token) refreshMe(); }
+    }));
+    if (ACCT.token) refreshMe();
+  }
 
   /* ---------- 定时 ---------- */
   setInterval(() => { regen(); renderStat(); }, 1000);

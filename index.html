@@ -1,10 +1,10 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 </head>
 <body>
 
@@ -26,6 +26,7 @@
   <nav class="tabs">
     <button class="tab on" data-view="draw">抽卡</button>
     <button class="tab" data-view="dex">图鉴</button>
+    <button class="tab" data-view="board" hidden>榜 / 账号</button>
   </nav>
   <div class="stat">
     <span id="stat">已收集 0 / 221,445</span>
@@ -106,6 +107,42 @@
     <div id="dexgrid" class="grid"></div>
     <div id="dexcount" class="hint center"></div>
   </section>
+
+  <!-- 榜 / 账号 -->
+  <section id="view-board" class="view">
+    <div class="acct">
+      <div id="acctOut" hidden>
+        <p class="who">已登录：<b id="acctName"></b> <button id="acctQuit" class="btn ghost small" type="button">退出</button></p>
+        <p class="hint" id="acctStat"></p>
+      </div>
+
+      <div id="acctForm">
+        <div class="row">
+          <input id="acctMail" type="email" inputmode="email" autocomplete="email" placeholder="邮箱" />
+          <input id="acctPw" type="password" autocomplete="current-password" placeholder="密码（≥6 位）" />
+        </div>
+        <div class="row">
+          <button id="acctLogin" class="btn small" type="button">登录</button>
+          <button id="acctReg" class="btn ghost small" type="button">注册</button>
+          <button id="acctSend" class="btn ghost small" type="button">发验证码</button>
+        </div>
+        <div class="row" id="codeRow" hidden>
+          <input id="acctCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码" />
+          <button id="acctCodeIn" class="btn small" type="button">验证码登录</button>
+        </div>
+        <p class="hint" id="acctMsg">登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。</p>
+      </div>
+    </div>
+
+    <div class="row boardhead">
+      <button class="chip onb" data-by="pulls" type="button">抽数</button>
+      <button class="chip" data-by="collect" type="button">收集</button>
+      <button class="chip" data-by="ssr" type="button">SSR+UR</button>
+      <button id="boardFresh" class="btn ghost small" type="button">刷新</button>
+    </div>
+    <ol id="boardList" class="board"></ol>
+    <p class="hint center" id="boardMsg"></p>
+  </section>
 </main>
 
 <div id="stage" hidden>
@@ -127,7 +164,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=34"></script>
+<script src="boot.js?v=35"></script>
 </body>
 </html>
 

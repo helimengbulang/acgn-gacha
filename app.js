@@ -1119,9 +1119,11 @@
         S.srvPulls = Number((j.stats || {}).pulls || 0);
         save();
       }
+      if (j.claims != null) S.claims = Number(j.claims) | 0;   // 奖励位以服务端为准：换浏览器/换设备也认得已领过
       ACCT.user = j.user; saveAcct(); paintAcct(); autoClaims();
       const st = j.stats || {};
       applyLevel(st);
+      renderClaims();
       const put = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
       const lv = Number(st.lv) || 0;
       put("#stLv", "LV" + lv);

@@ -912,6 +912,14 @@
     }
   }
 
+  function rcMsg(t) { const b = $("#meMsg"); if (b) b.textContent = t; }
+  function showRc(rc) {
+    if (!rc) return;
+    const t = "恢复码 " + rc + " —— 抄下来（只显示这一次），忘了密码时填它换新密码";
+    acctMsg(t); rcMsg(t);
+    toast("恢复码已生成，记得存好");
+  }
+
   async function doAuth(kind) {
     const em = ($("#acctMail").value || "").trim();
     const pw = $("#acctPw").value || "";
@@ -921,9 +929,9 @@
       const body = kind === "reg" ? { email: em, pw, name: em.split("@")[0] } : { email: em, pw };
       const j = await api(kind === "reg" ? "/api/reg" : "/api/login", body);
       ACCT = { token: j.token, user: j.user }; saveAcct(); paintAcct();
-      acctMsg("已登录：" + j.user.name);
       toast("已登录：" + j.user.name);
       await refreshMe(); renderBoard();
+      if (j.rc) showRc(j.rc); else acctMsg("已登录：" + j.user.name);
     } catch (e) { acctMsg(e.message); }
   }
 
@@ -951,27 +959,39 @@
     $("#acctLogin").hidden = on;
     $("#acctReg").hidden = on;
     acctMsg(on
-      ? "填邮箱 → 点「发送验证码」→ 收验证码和新密码 → 重置密码。邮件服务还没开通时，验证码会直接显示在下面。"
+      ? "两种方式二选一：① 填注册时给的恢复码；② 点「发送验证码」拿邮箱验证码（邮件服务还没开通时，验证码会直接显示在下面）。再填新密码点「重置密码」。"
       : "登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。");
-    if (on) $("#acctCode").value = "";
+    if (on) { $("#acctCode").value = ""; const r = $("#resetRc"); if (r) r.value = ""; }
     $("#resetPw").value = "";
   }
 
   async function resetPassword() {
     const em = ($("#acctMail").value || "").trim();
+    const rcv = $("#resetRc");
+    const rc = (rcv ? rcv.value : "" || "").trim();
     const code = ($("#acctCode").value || "").trim();
     const pw = $("#resetPw").value || "";
     if (!em) return acctMsg("先填邮箱");
-    if (!code) return acctMsg("先点「发送验证码」拿验证码");
+    if (!rc && !code) return acctMsg("填恢复码，或点「发送验证码」拿验证码");
     if (pw.length < 6) return acctMsg("新密码至少 6 位");
     try {
       acctMsg("重置中…");
-      await api("/api/reset", { email: em, code, pw });
+      const j = await api("/api/reset", rc ? { email: em, rc, pw } : { email: em, code, pw });
       showReset(false);
       $("#acctPw").value = "";
       acctMsg("密码改好了，用新密码登录");
       toast("密码已重置");
+      if (j && j.rc) showRc(j.rc);
     } catch (e) { acctMsg(e.message); }
+  }
+
+  async function showMyRc() {
+    if (!(ACCT.token && ACCT.user)) return acctMsg("先登录再生成恢复码");
+    try {
+      rcMsg("生成中…");
+      const j = await api("/api/rc", {});
+      showRc(j.rc);
+    } catch (e) { rcMsg(e.message); }
   }
 
   async function codeLogin() {
@@ -982,9 +1002,9 @@
       acctMsg("验证中…");
       const j = await api("/api/login", { email: em, code });
       ACCT = { token: j.token, user: j.user }; saveAcct(); paintAcct();
-      acctMsg("已登录：" + j.user.name);
       toast("已登录：" + j.user.name);
       await refreshMe(); renderBoard();
+      if (j.rc) showRc(j.rc); else acctMsg("已登录：" + j.user.name);
     } catch (e) { acctMsg(e.message); }
   }
 
@@ -1160,6 +1180,7 @@
     $("#acctForgot").addEventListener("click", () => showReset(true));
     $("#resetBack").addEventListener("click", () => showReset(false));
     $("#resetDo").addEventListener("click", resetPassword);
+  if ($("#acctRcBtn")) $("#acctRcBtn").addEventListener("click", showMyRc);
     $("#acctQuit").addEventListener("click", async () => {
       try { await api("/api/logout", {}); } catch (e) { /* 退不掉也照退本地 */ }
       ACCT = { token: "", user: null }; saveAcct(); paintAcct(); acctMsg("已退出");

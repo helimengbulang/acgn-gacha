@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=52">
+<link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
 
@@ -101,6 +101,7 @@
           </div>
           <div class="acct-forgot"><button id="acctForgot" class="linkbtn" type="button">忘记密码？</button></div>
           <div class="acct-reset" id="resetBox" hidden>
+            <label class="fld"><span>恢复码（注册时给的，没有就留空）</span><input id="resetRc" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" /></label>
             <div class="fld" id="codeRow">
               <span>邮箱验证码</span>
               <div class="fld-in">
@@ -150,6 +151,10 @@
           <div class="row acct-panel-row">
             <button id="acctAvChange" class="btn ghost small" type="button">换头像</button>
             <span class="hint">点上面的头像可以看大图</span>
+          </div>
+          <div class="row acct-panel-row">
+            <button id="acctRcBtn" class="btn ghost small" type="button">查看 / 重设恢复码</button>
+            <span class="hint">忘了密码就用它换新密码</span>
           </div>
           <div class="acct-edit" id="acctEditRow" hidden>
             <input id="acctNameInput" maxlength="20" placeholder="新昵称（2–20 字，全站唯一）" />
@@ -248,7 +253,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=52"></script>
+<script src="boot.js?v=53"></script>
 </body>
 </html>
 

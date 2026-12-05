@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=64">
+<link rel="stylesheet" href="style.css?v=65">
 </head>
 <body>
 
@@ -48,7 +48,7 @@
     <div class="quota">
       <div class="qhead">
         <span>可抽 <b id="qnum">30</b> 次</span>
-        <span class="hint" id="qhint">每分钟恢复 1 次 · 上限 100</span>
+        <span class="hint" id="qhint">每分钟恢复 1 次 · 上限 1000</span>
       </div>
       <div class="qbar"><i id="qfill"></i></div>
     </div>
@@ -57,7 +57,7 @@
       <button id="draw1" class="btn">抽 1 次</button>
       <button id="draw10" class="btn alt">抽 10 次</button>
       <button id="draw100" class="btn alt">抽 100 次</button>
-      <button id="buy" class="btn ghost">100 碎片换 1 抽</button>
+      <button id="buy" class="btn ghost">1 碎片换 1 抽</button>
       <button id="redeemBtn" class="btn ghost">接收赠卡</button>
     </div>
 
@@ -256,7 +256,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=64"></script>
+<script src="boot.js?v=65"></script>
 </body>
 </html>
 

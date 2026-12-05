@@ -14,7 +14,7 @@
   const TIERS = ["N", "R", "SR", "SSR", "UR"];
   const TR = { N: 0, R: 1, SR: 2, SSR: 3, UR: 4 };
   /* 2026-12-05 主人定的：取消概率，整池等概率随机，22 万张卡谁都不特殊 */
-  const MAXQ = 100, REGEN_MS = 60000;           // 基础 100 次，每分钟 +1
+  const MAXQ = 1000, REGEN_MS = 60000;           // 基础 1000 次，每分钟 +1
   const BONUS = { N: 0, R: 1, SR: 10, SSR: 100, UR: 10000 };    // 抽到返还次数（2026-12-05 主人改：R1 / SR10 / SSR100 / UR10000）
   const FRAG = { N: 1, R: 11, SR: 150, SSR: 3000, UR: 100000 };   // 分解一张同阶卡得多少碎片（2026-12-05 主人改）
   const MERGE_N = 10;                            // 十张一样的卡 → 合成一张高一级
@@ -713,7 +713,7 @@
     $("#stat3").textContent = "碎片 " + Math.round(S.frags).toLocaleString();
     $("#qnum").textContent = S.quota;
     $("#qfill").style.width = Math.max(0, Math.min(100, (S.quota / MAXQ) * 100)) + "%";
-    $("#buy").disabled = S.frags < 100;
+    $("#buy").disabled = S.frags < 1;
     $("#draw1").disabled = S.quota < 1;
     $("#draw10").disabled = S.quota < 10;
     $("#draw100").disabled = S.quota < 100;
@@ -734,8 +734,8 @@
   $("#draw10").addEventListener("click", () => doPull(10));
   $("#draw100").addEventListener("click", () => doPull(100));
   $("#buy").addEventListener("click", () => {
-    if (S.frags < 100) return;
-    S.frags -= 100; S.quota += 1; save(); renderStat(); toast("碎片 -100，可抽 +1");
+    if (S.frags < 1) return;
+    S.frags -= 1; S.quota += 1; save(); renderStat(); toast("碎片 -1，可抽 +1");
   });
   $("#mute").addEventListener("click", () => {
     muted = !muted; S.muted = muted; save();

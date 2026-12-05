@@ -1073,9 +1073,6 @@
       if (!li) return;
       const nm = li.dataset.name || "";
       openUserDex(nm);
-    const av = BOARD_AV[nm] || "";
-      if (av) viewAvatar(av, nm);
-      else toast(nm + " 还没设头像");
     });
 
     /* 点头像 = 看大图；换头像单独一个按钮 */

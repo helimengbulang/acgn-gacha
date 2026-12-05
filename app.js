@@ -1133,8 +1133,8 @@
     const av = $("#avView"); if (av && !av.hidden) av.hidden = true;
     /* 离开图鉴就回到自己的收藏，别把「别人的图鉴」状态带着到处跑 */
     if (v !== "dex" && VIEWSRC) { VIEWSRC = null; page = 0; }
-    $(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
-    $(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
+    $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
+    $$(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
     if (v === "board") renderBoard();
     if (v === "draw") renderStat();
     paintDexOther();

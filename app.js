@@ -967,9 +967,18 @@
   async function refreshMe() {
     if (!ACCT.token) return;
     try {
-      const j = await api("/api/me?full=1");
+      const light = await api("/api/me");
+      const st0 = light.stats || {};
+      const pullsNow = Number(st0.pulls || 0);
+      const seen = S.srvPulls == null ? -1 : Number(S.srvPulls);
+      let j = light;
+      if (!S.owned || !Object.keys(S.owned).length || pullsNow !== seen) {
+        j = await api("/api/me?full=1");
+        applyOwned(j.owned);
+        S.srvPulls = Number((j.stats || {}).pulls || 0);
+        save();
+      }
       ACCT.user = j.user; saveAcct(); paintAcct(); autoClaims();
-      applyOwned(j.owned);
       const st = j.stats || {};
       applyLevel(st);
       const put = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };

@@ -761,13 +761,46 @@
 
   const acctMsg = t => { const el = $("#acctMsg"); if (el) el.textContent = t; };
 
+  /* 头像：本地选图 → canvas 压成 128×128 jpeg，体积小、直接存 D1 */
+  function shrinkImage(file, size, q) {
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onerror = () => rej(new Error("读不了这张图"));
+      fr.onload = () => {
+        const im = new Image();
+        im.onerror = () => rej(new Error("这张图打不开"));
+        im.onload = () => {
+          const s = Math.min(im.width, im.height);
+          const cv = document.createElement("canvas");
+          cv.width = size; cv.height = size;
+          const ctx = cv.getContext("2d");
+          ctx.fillStyle = "#141821"; ctx.fillRect(0, 0, size, size);
+          ctx.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, size, size);
+          res(cv.toDataURL("image/jpeg", q));
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
   function paintAcct() {
-    const out = $("#acctOut"), form = $("#acctForm");
-    if (!out || !form) return;
+    const form = $("#acctForm");
     const on = !!(ACCT.token && ACCT.user);
-    out.hidden = !on;
-    form.hidden = on;
-    if (on) $("#acctName").textContent = ACCT.user.name;
+    const name = on ? (ACCT.user.name || "无名") : "未登录";
+    $("#acctName").textContent = name;
+    if (form) form.hidden = on;
+    ["#acctQuit", "#acctRename", "#acctStats"].forEach(sel => {
+      const el = $(sel); if (el) el.hidden = !on;
+    });
+    const img = $("#acctAvatarImg"), txt = $("#acctAvatarTxt"), box = $("#acctAvatar");
+    const url = on && ACCT.user.avatar ? ACCT.user.avatar : "";
+    if (img) {
+      if (url) { img.src = url; img.hidden = false; } else { img.hidden = true; img.removeAttribute("src"); }
+    }
+    if (txt) { txt.hidden = !!url; txt.textContent = name.slice(0, 1); }
+    if (box) box.classList.toggle("has", !!url);
+    if (!on) { $("#acctStat").textContent = "登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽"; $("#acctEditRow").hidden = true; }
   }
 
   /* 服务器持有表 → 本地存档（[card, tier, n]） */
@@ -790,9 +823,13 @@
       ACCT.user = j.user; saveAcct(); paintAcct();
       applyOwned(j.owned);
       const st = j.stats || {};
+      const put = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
+      put("#stScore", Number(st.score || 0).toLocaleString());
+      put("#stPulls", st.pulls || 0);
+      put("#stCollect", st.collected || 0);
+      put("#stBest", st.bestTier || "—");
       $("#acctStat").textContent =
-        "累计 " + (st.pulls || 0) + " 抽 · 收集 " + (st.collected || 0) +
-        " 张 · 最好 " + (st.bestTier || "—") + " · SSR+UR " + ((st.ssr || 0) + (st.ur || 0));
+        "积分按每张卡的最高阶算一次：N 1 · R 5 · SR 50 · SSR 600 · UR 10000（重复不算）";
     } catch (e) {
       if (/401/.test(e.message)) { ACCT = { token: "", user: null }; saveAcct(); paintAcct(); }
       acctMsg("服务器：" + e.message);
@@ -838,7 +875,14 @@
     } catch (e) { acctMsg(e.message); }
   }
 
-  let boardBy = "pulls";
+  let boardBy = "score";
+  const BOARD_LABEL = { score: "积分", pulls: "抽数", collect: "收集张数", ssr: "SSR+UR 张数" };
+
+  function avatarHTML(name, av) {
+    if (av) return '<img class="bav" src="' + av + '" alt="" />';
+    return '<i class="bav txt">' + esc((name || "?").slice(0, 1)) + '</i>';
+  }
+
   async function renderBoard() {
     const ol = $("#boardList");
     if (!ol) return;
@@ -846,11 +890,14 @@
       const j = await api("/api/board?by=" + boardBy);
       const list = j.list || [];
       if (!list.length) { ol.innerHTML = ""; $("#boardMsg").textContent = "还没有人上榜，去抽几发。"; return; }
-      $("#boardMsg").textContent = "";
-      ol.innerHTML = list.map((r, i) =>
-        '<li><span class="rk">' + (i + 1) + '</span><b>' + esc(r.name) + '</b><span class="val">' +
-        Number(r.value).toLocaleString() + '</span></li>'
-      ).join("");
+      $("#boardMsg").textContent = "按" + (BOARD_LABEL[boardBy] || "") + "排名 · 共 " + list.length + " 人";
+      ol.innerHTML = list.map((r, i) => {
+        const cls = i < 3 ? " class=\"m" + (i + 1) + "\"" : "";
+        return "<li" + cls + "><span class=\"rk\">" + (i + 1) + "</span>" +
+          avatarHTML(r.name, r.avatar) +
+          "<b class=\"bn\">" + esc(r.name) + "</b>" +
+          "<span class=\"val\">" + Number(r.value || 0).toLocaleString() + "</span></li>";
+      }).join("");
     } catch (e) {
       $("#boardMsg").textContent = "榜读不到：" + e.message;
     }
@@ -866,6 +913,58 @@
 
   if ($("#acctLogin")) {
     paintAcct();
+
+    /* 换头像 */
+    $("#acctAvatar").addEventListener("click", () => {
+      if (!ACCT.token) return acctMsg("先登录，再换头像");
+      $("#acctAvatarFile").click();
+    });
+    $("#acctAvatarFile").addEventListener("change", async ev => {
+      const f = ev.target.files && ev.target.files[0];
+      ev.target.value = "";
+      if (!f) return;
+      try {
+        acctMsg("处理头像…");
+        const url = await shrinkImage(f, 128, 0.85);
+        const j = await api("/api/profile", { avatar: url });
+        ACCT.user = Object.assign({}, ACCT.user, { avatar: j.avatar || url, name: j.name || ACCT.user.name });
+        saveAcct(); paintAcct(); acctMsg("头像换好了"); renderBoard();
+      } catch (e) { acctMsg("换头像失败：" + e.message); }
+    });
+
+    /* 改名 */
+    $("#acctRename").addEventListener("click", () => {
+      const row = $("#acctEditRow");
+      row.hidden = false;
+      $("#acctNameInput").value = ACCT.user ? ACCT.user.name : "";
+      $("#acctNameInput").focus();
+    });
+    $("#acctNameCancel").addEventListener("click", () => { $("#acctEditRow").hidden = true; });
+    $("#acctNameSave").addEventListener("click", async () => {
+      const name = ($("#acctNameInput").value || "").trim();
+      if (name.length < 2) return acctMsg("昵称至少 2 个字");
+      try {
+        acctMsg("保存中…");
+        const j = await api("/api/profile", { name });
+        ACCT.user = Object.assign({}, ACCT.user, { name: j.name || name });
+        saveAcct(); paintAcct();
+        $("#acctEditRow").hidden = true;
+        acctMsg("昵称改成「" + ACCT.user.name + "」了");
+        renderBoard();
+      } catch (e) { acctMsg(e.message); }
+    });
+
+    /* 登录方式切换：邮箱+密码 / 邮箱验证码 */
+    $$("#view-board .seg-b").forEach(b => b.addEventListener("click", () => {
+      const code = b.dataset.mode === "code";
+      $$("#view-board .seg-b").forEach(x => x.classList.toggle("on", x === b));
+      $("#pwRow").hidden = code;
+      $("#codeRow").hidden = !code;
+      $("#acctLogin").hidden = code;
+      $("#acctReg").hidden = code;
+      $("#acctCodeIn").hidden = !code;
+    }));
+
     $("#acctLogin").addEventListener("click", () => doAuth("login"));
     $("#acctReg").addEventListener("click", () => doAuth("reg"));
     $("#acctSend").addEventListener("click", sendCode);

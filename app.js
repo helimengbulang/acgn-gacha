@@ -749,17 +749,19 @@
   /* ---------- 批量分解（多选） ---------- */
   let selMode = false;
   const sel = new Set();
-  const selVal = id => FRAG[ORDER[topIdx(id)]] || 0;
+  const selVal = id => { const left = copies(id) - 1; if (left < 1) return 0; return left * (FRAG[ORDER[topIdx(id)]] || 0); };
+  const selLeft = id => Math.max(0, copies(id) - 1);
   const selTotal = () => { let x = 0; sel.forEach(id => { x += selVal(id); }); return x; };
+  const selTaken = () => { let x = 0; sel.forEach(id => { x += selLeft(id); }); return x; };
   function renderSelBar() {
     const bar = $("#selBar");
     if (!bar) return;
     bar.hidden = !selMode;
     $("#bulkBtn").classList.toggle("onp", selMode);
     if (!selMode) return;
-    $("#selCount").textContent = "已选 " + sel.size + " 张";
+    $("#selCount").textContent = "已选 " + sel.size + " 张卡 · 拆 " + selTaken() + " 张";
     $("#selFrag").textContent = "≈ " + selTotal().toLocaleString() + " 碎片";
-    $("#selDo").disabled = !sel.size;
+    $("#selDo").disabled = !selTotal();
   }
   function toggleSel(id) {
     if (sel.has(id)) sel.delete(id); else sel.add(id);
@@ -776,12 +778,12 @@
     const ids = Array.from(sel);
     $("#selDo").disabled = true;
     try {
-      const r = await api("/api/scrap", { cards: ids }, 20000);
+      const r = await api("/api/scrap", { cards: ids, mode: "dups" }, 20000);
       (r.list || []).forEach(it => {
         const cc = tcOf(it.card);
         if (!cc) return;
         const from = topIdx(it.card);
-        cc[from] = Math.max(0, (cc[from] || 0) - 1);
+        cc[from] = Math.max(0, (cc[from] || 0) - (it.n || 1));
         if (cc.every(x => x <= 0)) delete S.owned[it.card];
       });
       if (r.frags != null) S.frags = Number(r.frags) || 0;

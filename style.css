@@ -496,3 +496,8 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
   .acct-card, .board-card, .user-card { padding: 14px; border-radius: 14px; }
   .user-av { width: 68px; height: 68px; font-size: 24px; }
 }
+/* ---------- v40：编辑个人信息收进面板 ---------- */
+.acct-panel { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: #f7f4ed; border: 1px solid #ece6da; display: flex; flex-direction: column; gap: 10px; }
+.acct-panel[hidden] { display: none; }
+.acct-panel-head { display: flex; align-items: center; justify-content: space-between; color: #4a463d; font-size: 14px; }
+.acct-panel-row { align-items: center; gap: 10px; flex-wrap: wrap; }

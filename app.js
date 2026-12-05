@@ -790,7 +790,7 @@
     const name = on ? (ACCT.user.name || "无名") : "未登录";
     $("#acctName").textContent = name;
     if (form) form.hidden = on;
-    ["#acctQuit", "#acctRename", "#acctAvChange", "#acctStats"].forEach(sel => {
+    ["#acctQuit", "#acctEditBtn", "#acctStats"].forEach(sel => {
       const el = $(sel); if (el) el.hidden = !on;
     });
     const img = $("#acctAvatarImg"), txt = $("#acctAvatarTxt"), box = $("#acctAvatar");
@@ -800,7 +800,7 @@
     }
     if (txt) { txt.hidden = !!url; txt.textContent = name.slice(0, 1); }
     if (box) box.classList.toggle("has", !!url);
-    if (!on) { $("#acctStat").textContent = "登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽"; $("#acctEditRow").hidden = true; }
+    if (!on) { $("#acctStat").textContent = "登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽"; const ep = $("#editPanel"); if (ep) ep.hidden = true; $("#acctEditRow").hidden = true; }
   }
 
   /* 服务器持有表 → 本地存档（[card, tier, n]） */
@@ -1002,13 +1002,18 @@
     });
 
     /* 改名 */
-    $("#acctRename").addEventListener("click", () => {
+    $("#acctEditBtn").addEventListener("click", () => {
+      const ep = $("#editPanel"); if (ep) ep.hidden = false;
       const row = $("#acctEditRow");
       row.hidden = false;
       $("#acctNameInput").value = ACCT.user ? ACCT.user.name : "";
       $("#acctNameInput").focus();
     });
     $("#acctNameCancel").addEventListener("click", () => { $("#acctEditRow").hidden = true; });
+    $("#editClose").addEventListener("click", () => {
+      $("#editPanel").hidden = true;
+      $("#acctEditRow").hidden = true;
+    });
     $("#acctNameSave").addEventListener("click", async () => {
       const name = ($("#acctNameInput").value || "").trim();
       if (name.length < 2) return acctMsg("昵称至少 2 个字");

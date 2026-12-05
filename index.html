@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
 
@@ -28,7 +28,8 @@
   <nav class="tabs">
     <button class="tab on" data-view="draw">抽卡</button>
     <button class="tab" data-view="dex">图鉴</button>
-    <button class="tab" data-view="board" hidden>榜 / 账号</button>
+    <button class="tab" data-view="board" hidden>榜单</button>
+    <button class="tab" data-view="me" hidden>我的</button>
   </nav>
   <div class="stat">
     <span id="stat">已收集 0 / 221,445</span>
@@ -110,19 +111,35 @@
     <div id="dexcount" class="hint center"></div>
   </section>
 
-  <!-- 榜 / 账号 -->
+  <!-- 榜单 -->
   <section id="view-board" class="view">
+    <div class="board-card">
+      <div class="boardhead">
+        <button class="chip onb" data-by="score" type="button">积分</button>
+        <button class="chip" data-by="pulls" type="button">抽数</button>
+        <button class="chip" data-by="collect" type="button">收集</button>
+        <button class="chip" data-by="ssr" type="button">SSR+UR</button>
+        <button id="boardFresh" class="btn ghost small" type="button">刷新</button>
+      </div>
+      <p class="hint center" id="boardMsg"></p>
+      <ol id="boardList" class="board"></ol>
+    </div>
+  </section>
+
+  <!-- 我的（登录 / 资料） -->
+  <section id="view-me" class="view">
     <div class="acct-card">
       <div class="acct-head">
-        <div class="acct-av" id="acctAvatar" title="点头像换一张">
+        <div class="acct-av" id="acctAvatar" title="点头像看大图">
           <img id="acctAvatarImg" alt="" hidden />
           <span id="acctAvatarTxt">游</span>
-          <i class="acct-av-edit">换</i>
+          <i class="acct-av-edit">看</i>
         </div>
         <div class="acct-id">
           <div class="acct-name-row">
             <b id="acctName">未登录</b>
             <button id="acctRename" class="mini-btn" type="button" hidden>改名</button>
+            <button id="acctAvChange" class="mini-btn" type="button" hidden>换头像</button>
             <button id="acctQuit" class="mini-btn ghost" type="button" hidden>退出</button>
           </div>
           <div class="acct-sub" id="acctStat">登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽</div>
@@ -165,17 +182,26 @@
       </div>
       <input type="file" id="acctAvatarFile" accept="image/*" hidden />
     </div>
+  </section>
 
-    <div class="board-card">
-      <div class="boardhead">
-        <button class="chip onb" data-by="score" type="button">积分</button>
-        <button class="chip" data-by="pulls" type="button">抽数</button>
-        <button class="chip" data-by="collect" type="button">收集</button>
-        <button class="chip" data-by="ssr" type="button">SSR+UR</button>
-        <button id="boardFresh" class="btn ghost small" type="button">刷新</button>
+  <!-- 玩家主页（从榜单点进来） -->
+  <section id="view-user" class="view">
+    <div class="user-card">
+      <button id="userBack" class="btn ghost small" type="button">← 回榜单</button>
+      <div class="user-hero">
+        <div class="user-av" id="userAvBox" title="点头像看大图">
+          <img id="userAvImg" alt="" hidden />
+          <span id="userAvTxt">?</span>
+        </div>
+        <b id="userName">—</b>
       </div>
-      <p class="hint center" id="boardMsg"></p>
-      <ol id="boardList" class="board"></ol>
+      <div class="acct-stats" id="userStats">
+        <div class="st hi"><b id="uScore">0</b><span>积分</span></div>
+        <div class="st"><b id="uPulls">0</b><span>抽数</span></div>
+        <div class="st"><b id="uCollect">0</b><span>收集</span></div>
+        <div class="st"><b id="uBest">—</b><span>最好</span></div>
+      </div>
+      <p class="hint center" id="userMsg"></p>
     </div>
   </section>
 </main>
@@ -197,9 +223,16 @@
   <div id="modalbox"></div>
 </div>
 
+<div id="avView" hidden>
+  <div class="avv-inner">
+    <img id="avViewImg" alt="" />
+    <div class="avv-foot"><b id="avViewName"></b><button id="avViewClose" class="btn ghost small" type="button">关闭</button></div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
-<script src="boot.js?v=38"></script>
+<script src="boot.js?v=39"></script>
 </body>
 </html>
 

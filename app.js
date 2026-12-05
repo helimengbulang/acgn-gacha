@@ -790,7 +790,7 @@
     const name = on ? (ACCT.user.name || "无名") : "未登录";
     $("#acctName").textContent = name;
     if (form) form.hidden = on;
-    ["#acctQuit", "#acctRename", "#acctStats"].forEach(sel => {
+    ["#acctQuit", "#acctRename", "#acctAvChange", "#acctStats"].forEach(sel => {
       const el = $(sel); if (el) el.hidden = !on;
     });
     const img = $("#acctAvatarImg"), txt = $("#acctAvatarTxt"), box = $("#acctAvatar");
@@ -893,7 +893,7 @@
       $("#boardMsg").textContent = "按" + (BOARD_LABEL[boardBy] || "") + "排名 · 共 " + list.length + " 人";
       ol.innerHTML = list.map((r, i) => {
         const cls = i < 3 ? " class=\"m" + (i + 1) + "\"" : "";
-        return "<li" + cls + "><span class=\"rk\">" + (i + 1) + "</span>" +
+        return "<li" + cls + " data-name=\"" + esc(r.name) + "\"><span class=\"rk\">" + (i + 1) + "</span>" +
           avatarHTML(r.name, r.avatar) +
           "<b class=\"bn\">" + esc(r.name) + "</b>" +
           "<span class=\"val\">" + Number(r.value || 0).toLocaleString() + "</span></li>";
@@ -903,19 +903,88 @@
     }
   }
 
-  /* 只有真后端起得来（同源有 /api/health）才露出「榜 / 账号」页签；
+  /* 只有真后端起得来（同源有 /api/health）才露出「榜单 / 我的」页签；
      纯静态托管（GitHub Pages）上不显示，免得点进去全是报错 */
   fetch(API_BASE + "/api/health").then(r => r.ok).then(ok => {
     if (!ok) return;
-    const tb = document.querySelector('.tab[data-view="board"]');
-    if (tb) tb.hidden = false;
+    $$('.tab[data-view="board"], .tab[data-view="me"]').forEach(tb => { tb.hidden = false; });
   }).catch(() => {});
+
+  /* ---------- 视图切换 / 头像大图 / 玩家主页 ---------- */
+  function switchView(v) {
+    $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
+    $$(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
+    if (v === "board") renderBoard();
+    if (v === "me" && ACCT.token) refreshMe();
+  }
+
+  function viewAvatar(url, name) {
+    if (!url) return;
+    const box = $("#avView");
+    if (!box) return;
+    $("#avViewImg").src = url;
+    const nm = $("#avViewName"); if (nm) nm.textContent = name || "";
+    box.hidden = false;
+  }
+  function closeAvatar() { const b = $("#avView"); if (b) b.hidden = true; }
+
+  /* 别人（或自己）的主页：只显示公开资料 */
+  async function openUser(name) {
+    name = String(name || "").trim();
+    if (!name) return;
+    const put = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
+    const box = $("#userAvBox"), img = $("#userAvImg"), txt = $("#userAvTxt");
+    put("#userName", name);
+    put("#userMsg", "读取中…");
+    put("#uScore", "0"); put("#uPulls", "0"); put("#uCollect", "0"); put("#uBest", "—");
+    if (img) { img.hidden = true; img.removeAttribute("src"); }
+    if (txt) { txt.hidden = false; txt.textContent = name.slice(0, 1); }
+    if (box) { box.classList.remove("has"); box.dataset.avatar = ""; }
+    switchView("user");
+    try {
+      const j = await api("/api/user?name=" + encodeURIComponent(name));
+      const u = j.user || {}, st = j.stats || {};
+      put("#userName", u.name || name);
+      put("#uScore", Number(st.score || 0).toLocaleString());
+      put("#uPulls", st.pulls || 0);
+      put("#uCollect", st.collected || 0);
+      put("#uBest", st.bestTier || "—");
+      put("#userMsg", "");
+      if (u.avatar && img) {
+        img.src = u.avatar; img.hidden = false;
+        if (txt) txt.hidden = true;
+        if (box) { box.classList.add("has"); box.dataset.avatar = u.avatar; }
+      } else {
+        put("#userMsg", "这位还没设头像");
+      }
+    } catch (e) {
+      put("#userMsg", e.message);
+    }
+  }
 
   if ($("#acctLogin")) {
     paintAcct();
 
-    /* 换头像 */
+    $("#userBack").addEventListener("click", () => switchView("board"));
+    $("#userAvBox").addEventListener("click", () => {
+      const box = $("#userAvBox");
+      const av = (box && box.dataset.avatar) || "";
+      if (av) viewAvatar(av, $("#userName").textContent);
+      else $("#userMsg").textContent = "这位还没设头像";
+    });
+    $("#avView").addEventListener("click", closeAvatar);
+    $("#boardList").addEventListener("click", ev => {
+      const li = ev.target && ev.target.closest ? ev.target.closest("li[data-name]") : null;
+      if (li) openUser(li.dataset.name);
+    });
+
+    /* 点头像 = 看大图；换头像单独一个按钮 */
     $("#acctAvatar").addEventListener("click", () => {
+      if (!ACCT.token) return acctMsg("先登录，再玩头像");
+      if (ACCT.user && ACCT.user.avatar) viewAvatar(ACCT.user.avatar, ACCT.user.name);
+      else acctMsg("还没有头像，点「换头像」传一张");
+    });
+    $("#acctAvChange").addEventListener("click", () => {
       if (!ACCT.token) return acctMsg("先登录，再换头像");
       $("#acctAvatarFile").click();
     });
@@ -980,7 +1049,8 @@
       renderBoard();
     }));
     $$(".tab").forEach(t => t.addEventListener("click", () => {
-      if (t.dataset.view === "board") { renderBoard(); if (ACCT.token) refreshMe(); }
+      if (t.dataset.view === "board") renderBoard();
+      if (t.dataset.view === "me" && ACCT.token) refreshMe();
     }));
     if (ACCT.token) refreshMe();
   }

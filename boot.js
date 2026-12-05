@@ -1,6 +1,6 @@
 /* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "38";
+  var APP_V = "39";
   // 卡池数据的版本戳：数据一变就改这个数，SW 的 cache-first 才会换 key 重新下
   // （2026-12-05：只改 VER 不换数据 URL 的话，老缓存会把旧的「作品/登场时间」一直发下去）
   var DATA_V = "30";

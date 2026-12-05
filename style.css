@@ -562,3 +562,7 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 .selbar .btn.ghost.small{background:#fff;border:1px solid #e7d3a6;color:#7d611f}
 .selbar .btn.alt.small{background:#f7b53c;border-color:#f7b53c;color:#3a2600;font-weight:800}
 .acct-stats .st.lv b{color:#ffcf70}
+
+/* 碎片批量兑换 */
+#buyN.numbuy{width:76px;padding:6px 8px;border-radius:10px;border:1px solid #e6dccb;background:#fff;color:inherit;font-size:14px;text-align:center}
+#buyN.numbuy:focus{outline:2px solid #f7b53c;outline-offset:1px}

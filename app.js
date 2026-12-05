@@ -848,7 +848,7 @@
     $("#stat3").textContent = "碎片 " + Math.round(S.frags).toLocaleString();
     $("#qnum").textContent = S.quota;
     $("#qfill").style.width = Math.max(0, Math.min(100, (S.quota / MAXQ) * 100)) + "%";
-    $("#buy").disabled = S.frags < 1;
+    paintBuy();
     $("#draw1").disabled = S.quota < 1;
     $("#draw10").disabled = S.quota < 10;
     $("#draw100").disabled = S.quota < 100;
@@ -868,16 +868,48 @@
   $("#draw1").addEventListener("click", () => doPull(1));
   $("#draw10").addEventListener("click", () => doPull(10));
   $("#draw100").addEventListener("click", () => doPull(100));
+  /* 碎片换抽：数量可选，服务端按 n 一次结算 */
+  function buyCount() {
+    const el = $("#buyN");
+    let n = Math.floor(Number(el && el.value) || 1);
+    if (!isFinite(n) || n < 1) n = 1;
+    return Math.min(n, 100000);
+  }
+  function paintBuy() {
+    const b = $("#buy"), nEl = $("#buyN");
+    const n = buyCount();
+    const have = Math.max(0, Math.floor(Number(S.frags) || 0));
+    if (b) {
+      b.textContent = n + " 碎片换 " + n + " 抽";
+      b.disabled = have < n;
+    }
+    if (nEl && String(nEl.value) !== String(n)) nEl.value = n;
+  }
+
   $("#buy").addEventListener("click", async () => {
-    if (S.frags < 1) return;
+    const n = buyCount();
+    const have = Math.max(0, Math.floor(Number(S.frags) || 0));
+    if (have < n) { toast("碎片不够：现在 " + have + "，需要 " + n); return; }
     if (loggedIn()) {
+      const btn = $("#buy");
+      const old = btn ? btn.textContent : "";
+      if (btn) { btn.disabled = true; btn.textContent = "兑换中…"; }
       try {
-        const r = await api("/api/buy", {}, 15000);
-        applyLevel(r.stats); renderStat(); toast("碎片 -1，可抽 +1");
-      } catch (e) { toast("换不了：" + e.message); }
+        const r = await api("/api/buy", { n }, 30000);
+        applyLevel(r.stats); renderStat(); paintBuy();
+        toast("碎片 -" + n + "，可抽 +" + n);
+      } catch (e) { toast("换不了：" + errText(e)); }
+      finally { if (btn && old) btn.textContent = old; paintBuy(); }
       return;
     }
-    S.frags -= 1; S.quota += 1; save(); renderStat(); toast("碎片 -1，可抽 +1");
+    S.frags -= n; S.quota += n; save(); renderStat(); paintBuy();
+    toast("碎片 -" + n + "，可抽 +" + n);
+  });
+  if ($("#buyN")) $("#buyN").addEventListener("input", paintBuy);
+  if ($("#buyAll")) $("#buyAll").addEventListener("click", () => {
+    const el = $("#buyN");
+    if (el) el.value = String(Math.max(1, Math.floor(Number(S.frags) || 0)));
+    paintBuy();
   });
   $("#mute").addEventListener("click", () => {
     muted = !muted; S.muted = muted; save();
@@ -1133,6 +1165,29 @@
     save(); renderStat(); renderDex();
   }
 
+  /* 本地存档 → 服务端：同卡同阶取较大张数。老号只在浏览器里抽过的卡，换设备登录后靠这一步补齐。 */
+  async function pushLocalOwned() {
+    if (!ACCT.token) return 0;
+    const ids = Object.keys(S.owned || {});
+    if (!ids.length) return 0;
+    const ukey = String((ACCT.user && (ACCT.user.email || ACCT.user.name)) || "");
+    const store = "acgn.sync.v1";
+    let done = {};
+    try { done = JSON.parse(localStorage.getItem(store) || "{}") || {}; } catch (e) { done = {}; }
+    if (ukey && done[ukey]) return 0;
+    const rows = [];
+    for (const id of ids) {
+      const c = tcOf(id);
+      const cid = Number(id);
+      if (!c || !isFinite(cid)) continue;
+      for (let t = 0; t < c.length; t++) if (c[t] > 0) rows.push([cid, t, c[t]]);
+    }
+    if (!rows.length) return 0;
+    const j = await api("/api/sync", { owned: rows }, 60000);
+    if (ukey) { done[ukey] = Date.now(); try { localStorage.setItem(store, JSON.stringify(done)); } catch (e) {} }
+    return Number(j.merged || 0);
+  }
+
   async function refreshMe() {
     if (!ACCT.token) return;
     try {
@@ -1146,6 +1201,8 @@
       const onDex = (() => { const v = $("#view-dex"); return !!(v && v.classList.contains("on")); })();
       const needFull = !S.owned || !Object.keys(S.owned).length || (pullsNow !== seen && onDex);
       if (needFull) {
+        /* 先把本地有的卡推给服务端，再拉回来：这样别的设备登同一个号，图鉴和这边一致 */
+        try { await pushLocalOwned(); } catch (e) { /* 同步失败不影响登录 */ }
         j = await api("/api/me?full=1");
         applyOwned(j.owned);
         S.srvPulls = Number((j.stats || {}).pulls || 0);

@@ -744,11 +744,15 @@
   try { ACCT = JSON.parse(localStorage.getItem(AKEY) || "null") || ACCT; } catch (e) { /* 存档坏了就当没登录 */ }
   const saveAcct = () => { try { localStorage.setItem(AKEY, JSON.stringify(ACCT)); } catch (e) {} };
 
+  /* 接口地址：默认同源（本机 server.mjs，或自己那台机器直接发 dist）。
+     静态托管（GitHub Pages）时把 index.html 里的 meta[name=gacha-api] 填成 Worker 地址。 */
+  const API_BASE = (((document.querySelector('meta[name="gacha-api"]') || {}).content) || window.GACHA_API || "").replace(/\/+$/, "");
+
   async function api(path, body) {
     const opt = { method: body ? "POST" : "GET", headers: {} };
     if (body) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
     if (ACCT.token) opt.headers.Authorization = "Bearer " + ACCT.token;
-    const r = await fetch(path, opt);
+    const r = await fetch(API_BASE + path, opt);
     let j = {};
     try { j = await r.json(); } catch (e) { /* 非 JSON 就当空 */ }
     if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
@@ -854,7 +858,7 @@
 
   /* 只有真后端起得来（同源有 /api/health）才露出「榜 / 账号」页签；
      纯静态托管（GitHub Pages）上不显示，免得点进去全是报错 */
-  fetch("/api/health").then(r => r.ok).then(ok => {
+  fetch(API_BASE + "/api/health").then(r => r.ok).then(ok => {
     if (!ok) return;
     const tb = document.querySelector('.tab[data-view="board"]');
     if (tb) tb.hidden = false;

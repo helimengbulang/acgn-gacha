@@ -442,7 +442,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var st = R.st; if(!st) return;
     $("#gRound").textContent = st.round;
     $("#gTurn").textContent = st.turn==="blue" ? "蓝方" : "红方";
-    $("#gStam").textContent = (st.sides[R.mySide] && st.sides[R.mySide].stamina) || 0;
+    $("#gStam").textContent = (st.stamina && st.stamina[R.mySide]) || 0;
     $("#mySide").textContent = R.mySide==="blue" ? "蓝方" : (R.mySide==="red" ? "红方" : "旁观");
     $("#nBlue").textContent = st.blueName || "蓝方";
     $("#nRed").textContent = st.redName || "红方";

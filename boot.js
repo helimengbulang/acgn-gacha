@@ -1,6 +1,9 @@
 /* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "32";
+  var APP_V = "33";
+  // 卡池数据的版本戳：数据一变就改这个数，SW 的 cache-first 才会换 key 重新下
+  // （2026-12-05：只改 VER 不换数据 URL 的话，老缓存会把旧的「作品/登场时间」一直发下去）
+  var DATA_V = "30";
   var CH = [
     ["data/p01.js", 2335477],
     ["data/p02.js", 2269995],
@@ -157,7 +160,7 @@
     var path = CH[i][0], size = CH[i][1];
     var si = 0, tries = 0;
     function attempt() {
-      var url = SRCS[si] + path;
+      var url = SRCS[si] + path + "?d=" + DATA_V;
       stage = (SRCS[si] ? SRCS[si].replace(/^https:\/\//, "").split("/")[0] : "本站") + " · 第" + (i + 1) + "块";
       render();
       return loadFrom(url, size, i).then(function (text) {

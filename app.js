@@ -746,7 +746,7 @@
   }));
 
   $("#s-next").addEventListener("click", e => { e.stopPropagation(); stageNext(); });
-  $("#stage").addEventListener("click", e => { if (e.target && e.target.id === "stage") stageClose(); });
+  $("#stage").addEventListener("click", e => { if (e.target && e.target.id === "stage") stageNext(); });
   $("#s-detail").addEventListener("click", e => {
     e.stopPropagation();
     const r = stage.list[stage.i];

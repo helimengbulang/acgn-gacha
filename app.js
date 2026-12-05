@@ -633,7 +633,7 @@
       /* 登录了就让服务器扣（榜上的数只认服务端）；断网退回本地 */
       if (ACCT.token) {
         try { const rj = await api("/api/merge", { card: card.id }); applyLevel(rj.stats); }
-        catch (e) { toast("服务器没应答：" + e.message); return; }
+        catch (e) { toast(errText(e)); return; }
       }
       cc[from] -= MERGE_N;
       cc[from + 1] = (cc[from + 1] || 0) + 1;
@@ -1033,7 +1033,7 @@
       toast("已登录：" + j.user.name);
       await refreshMe(); renderBoard();
       if (j.rc) showRc(j.rc); else acctMsg("已登录：" + j.user.name);
-    } catch (e) { acctMsg(e.message); }
+    } catch (e) { acctMsg(errText(e)); }
   }
 
   async function sendCode() {
@@ -1049,7 +1049,7 @@
       } else {
         acctMsg("验证码已发到邮箱，10 分钟内有效");
       }
-    } catch (e) { acctMsg(e.message); }
+    } catch (e) { acctMsg(errText(e)); }
   }
 
   function showReset(on) {
@@ -1082,7 +1082,7 @@
       acctMsg("密码改好了，用新密码登录");
       toast("密码已重置");
       if (j && j.rc) showRc(j.rc);
-    } catch (e) { acctMsg(e.message); }
+    } catch (e) { acctMsg(errText(e)); }
   }
 
   async function showMyRc() {
@@ -1105,7 +1105,7 @@
       toast("已登录：" + j.user.name);
       await refreshMe(); renderBoard();
       if (j.rc) showRc(j.rc); else acctMsg("已登录：" + j.user.name);
-    } catch (e) { acctMsg(e.message); }
+    } catch (e) { acctMsg(errText(e)); }
   }
 
   let boardBy = "score";
@@ -1115,6 +1115,12 @@
   function avatarHTML(name, av) {
     if (av) return '<img class="bav" src="' + av + '" alt="" />';
     return '<i class="bav txt">' + esc((name || "?").slice(0, 1)) + '</i>';
+  }
+
+  const QUOTA_HINT = "数据库今天的免费读取额度用完了（抽卡太狠啦），北京时间 08:00 自动恢复；这期间抽卡、图鉴照常。";
+  function errText(e) {
+    const m = String((e && e.message) || e || "");
+    return /read limit|exceeded|SQLITE_NOMEM/i.test(m) ? QUOTA_HINT : m;
   }
 
   async function renderBoard() {
@@ -1135,9 +1141,7 @@
       }).join("");
     } catch (e) {
       const m = String(e.message || e);
-      $("#boardMsg").textContent = /read limit|exceeded/i.test(m)
-        ? "今天的免费数据库读取额度用完了（抽卡太狠啦），北京时间 08:00 自动恢复；这期间抽卡、图鉴照常。"
-        : "榜读不到：" + m;
+      $("#boardMsg").textContent = /read limit|exceeded|SQLITE_NOMEM/i.test(m) ? QUOTA_HINT : "榜读不到：" + m;
     }
   }
 
@@ -1183,7 +1187,7 @@
       });
       VIEWSRC = { name: j.user.name, avatar: j.user.avatar || "", stats: j.stats || {}, owned: own };
       paintDexOther(); renderDex();
-    } catch (e) { toast("没读到 TA 的图鉴：" + e.message); }
+    } catch (e) { toast(errText(e)); }
   }
   function closeUserDex() {
     if (!VIEWSRC) return;
@@ -1265,7 +1269,7 @@
         const j = await api("/api/profile", { avatar: url });
         ACCT.user = Object.assign({}, ACCT.user, { avatar: j.avatar || url, name: j.name || ACCT.user.name });
         saveAcct(); paintAcct(); acctMsg("头像换好了"); renderBoard(); grantAvatarBonus();
-      } catch (e) { acctMsg("换头像失败：" + e.message); }
+      } catch (e) { acctMsg(errText(e)); }
     });
 
     /* 改名 */
@@ -1283,7 +1287,7 @@
         $("#acctEditRow").hidden = true;
         acctMsg("昵称改成「" + ACCT.user.name + "」了");
         renderBoard();
-      } catch (e) { acctMsg(e.message); }
+      } catch (e) { acctMsg(errText(e)); }
     });
 
 

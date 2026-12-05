@@ -197,33 +197,56 @@
     return cards[Math.floor(Math.random() * TOTAL)];
   }
 
+  let pulling = false;
+  function drawBusy(on) {
+    pulling = on;
+    const b1 = $("#draw1"), b10 = $("#draw10");
+    if (on) { if (b1) b1.disabled = true; if (b10) b10.disabled = true; }
+    else renderStat();
+  }
   async function doPull(n) {
-    if (stage.open) return;
+    /* 2026-12-05 修的 bug：以前这里是 if (stage.open) return;
+       —— 从别人的图鉴 / 榜单回来、或翻牌层被别处打断之后，stage.open 可能还挂着 true，
+       点抽卡就静默 return，一点反应都没有（连着点也只是静默返回）。
+       现在：只有翻牌层真的盖在屏幕上才拦（并且给一句话）；否则先把残留状态修好再抽。 */
+    if (pulling) { toast("上一手还在算，等一下"); return; }
+    if (stage.open) {
+      const box = $("#stage");
+      if (box && !box.hidden) { toast("先把这一张收下"); return; }
+      stage.open = false;
+      if (box) box.hidden = true;
+      const sc = $("#s-card"); if (sc) sc.innerHTML = "";
+    }
     regen();
     if (S.quota < n) { toast("可抽次数不够，等一下或拆卡换抽"); return; }
     S.quota -= n;
     S.pulls += n;
-    /* 登录了就让服务器抽（榜单只认服务端算出来的）；没登录 / 服务器挂了就本地抽，只是不上榜 */
-    let got = null;
-    if (ACCT.token) {
-      try { got = (await api("/api/pull", { n })).cards; }
-      catch (e) { toast("服务器没应答，这次只在本地记"); }
+    drawBusy(true);
+    try {
+      /* 登录了就让服务器抽（榜单只认服务端算出来的）；
+         没登录 / 服务器挂了 / 8 秒没回就本地抽，只是不上榜 */
+      let got = null;
+      if (ACCT.token) {
+        try { got = (await api("/api/pull", { n }, 8000)).cards; }
+        catch (e) { toast("服务器没应答，这次只在本地记"); }
+      }
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const card = got && got[i] ? byId.get(got[i].id) : rollOne();
+        if (!card) continue;
+        const isNew = !S.owned[card.id];
+        const before = isNew ? 0 : rawCount(card.id);
+        if (isNew) S.owned[card.id] = { c: zeroC(), t: Date.now() };
+        const tc = tcOf(card.id);
+        tc[baseIdx(card.id)]++;                        // 新抽到的都是这张卡的原始阶
+        S.quota += BONUS[card.tier] || 0;              // 阶位返还次数
+        out.push({ card, isNew, dup: before });
+      }
+      save();
+      stageStart(out);
+    } finally {
+      drawBusy(false);
     }
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const card = got && got[i] ? byId.get(got[i].id) : rollOne();
-      if (!card) continue;
-      const isNew = !S.owned[card.id];
-      const before = isNew ? 0 : rawCount(card.id);
-      if (isNew) S.owned[card.id] = { c: zeroC(), t: Date.now() };
-      const tc = tcOf(card.id);
-      tc[baseIdx(card.id)]++;                        // 新抽到的都是这张卡的原始阶
-      S.quota += BONUS[card.tier] || 0;              // 阶位返还次数
-      out.push({ card, isNew, dup: before });
-    }
-    save();
-    stageStart(out);
-    renderStat();
   }
 
   /* ---------- 图片多源 ----------
@@ -713,6 +736,7 @@
   }));
 
   $("#s-next").addEventListener("click", e => { e.stopPropagation(); stageNext(); });
+  $("#stage").addEventListener("click", e => { if (e.target && e.target.id === "stage") stageClose(); });
   $("#s-detail").addEventListener("click", e => {
     e.stopPropagation();
     const r = stage.list[stage.i];
@@ -797,11 +821,22 @@
      静态托管（GitHub Pages）时把 index.html 里的 meta[name=gacha-api] 填成 Worker 地址。 */
   const API_BASE = (((document.querySelector('meta[name="gacha-api"]') || {}).content) || window.GACHA_API || "").replace(/\/+$/, "");
 
-  async function api(path, body) {
+  async function api(path, body, ms) {
     const opt = { method: body ? "POST" : "GET", headers: {} };
     if (body) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
     if (ACCT.token) opt.headers.Authorization = "Bearer " + ACCT.token;
-    const r = await fetch(API_BASE + path, opt);
+    /* 墙内/隧道下接口可能长时间不返回；不给超时的话 doPull 会一直 await，
+       按钮像死了一样 —— 这里统一给一个上限，到点就抛，让调用方走本地兜底。 */
+    let timer = null;
+    if (ms && typeof AbortController === "function") {
+      const ac = new AbortController();
+      opt.signal = ac.signal;
+      timer = setTimeout(() => { try { ac.abort(); } catch (e) {} }, ms);
+    }
+    let r;
+    try { r = await fetch(API_BASE + path, opt); }
+    catch (e) { throw new Error("网络没通"); }
+    finally { if (timer) clearTimeout(timer); }
     let j = {};
     try { j = await r.json(); } catch (e) { /* 非 JSON 就当空 */ }
     if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
@@ -1089,9 +1124,19 @@
   }
 
   function switchView(v) {
-    $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
-    $$(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
+    /* 翻牌层 / 卡片详情 / 头像大图都是 position:fixed，不属于任何一个 .view ——
+       换页时它们不会自动消失，会一直盖在上面吃点击（点抽卡没反应多半就是它）。
+       所以每次换页先收干净。 */
+    if (v !== "draw" && stage.open) stageClose();
+    const st = $("#stage"); if (st && !st.hidden && v !== "draw") st.hidden = true;
+    const md = $("#modal"); if (md && !md.hidden) md.hidden = true;
+    const av = $("#avView"); if (av && !av.hidden) av.hidden = true;
+    /* 离开图鉴就回到自己的收藏，别把「别人的图鉴」状态带着到处跑 */
+    if (v !== "dex" && VIEWSRC) { VIEWSRC = null; page = 0; }
+    $(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
+    $(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
     if (v === "board") renderBoard();
+    if (v === "draw") renderStat();
     paintDexOther();
     if (v === "dex" && ACCT.token) refreshMe();
   }

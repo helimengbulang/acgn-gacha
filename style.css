@@ -36,6 +36,11 @@ body{
   padding:6px 14px; border-radius:999px; cursor:pointer; font:inherit;
 }
 .tab.on{border-color:var(--line); background:var(--surface); color:var(--ink); font-weight:700}
+/* 对战：和 抽卡/图鉴/榜单 并列的第四个入口，直接进 battle.html */
+.tab.bat{text-decoration:none; display:inline-flex; align-items:center; gap:4px; color:#fff;
+  background:linear-gradient(135deg,#3f74c4,#2b5290); border-color:#2b5290; font-weight:700}
+.tab.bat:hover{filter:brightness(1.07)}
+.tab.bat:visited{color:#fff}
 .stat{margin-left:auto; display:flex; align-items:center; gap:8px; color:var(--muted); font-size:13px}
 .stat .dot{opacity:.5}
 .mini{border:1px solid var(--line); background:var(--surface); border-radius:8px; cursor:pointer; padding:2px 7px; font-size:13px}

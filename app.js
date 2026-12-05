@@ -884,7 +884,7 @@
   }
 
   /* ---------- 事件 ---------- */
-  $$(".tab").forEach(t => t.addEventListener("click", () => switchView(t.dataset.view)));
+  $(".tab").forEach(t => t.addEventListener("click", () => { if (t.dataset.view) switchView(t.dataset.view); }));
 
   $("#draw1").addEventListener("click", () => doPull(1));
   $("#draw10").addEventListener("click", () => doPull(10));

@@ -319,6 +319,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     DECK.mine.forEach(function(c){
       var d = document.createElement("div");
       d.className = "dcard" + (DECK.pick.indexOf(c.key) >= 0 ? " on" : "");
+      d.dataset.key = c.key;
       d.innerHTML = "<b>" + c.name + "</b>" + c.type + " · 伤 " + c.dmg + " 移 " + c.spd + " 距 " + c.range + " 血 " + c.hp;
       d.title = c.skill || "";
       d.addEventListener("click", function(){

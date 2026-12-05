@@ -1,9 +1,9 @@
-/* sw.js —— 卡池分片本地缓存（只做这一件事，避免和图片缓存互相踩）
+﻿/* sw.js —— 卡池分片本地缓存（只做这一件事，避免和图片缓存互相踩）
    1) 第二次打开不用再下 21.6 MB 分片（cache-first）
    2) app.js / style.css 走「网络优先」，?v= 一改就生效
    3) 图片交给浏览器自己的 HTTP 缓存，SW 不插手
 */
-var VER = "acgn-v61";
+var VER = "acgn-v62";
 
 self.addEventListener("install", function () { self.skipWaiting(); });
 

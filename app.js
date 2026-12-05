@@ -229,7 +229,7 @@
          没登录 / 服务器挂了 / 8 秒没回就本地抽，只是不上榜 */
       let got = null;
       if (ACCT.token) {
-        try { got = (await api("/api/pull", { n }, 8000)).cards; }
+        try { const res = await api("/api/pull", { n }, 8000); got = res.cards; applyLevel(res.stats); }
         catch (e) { toast("服务器没应答，这次只在本地记"); }
       }
       const out = [];
@@ -625,7 +625,7 @@
       if (!cc || from < 0) { toast("要 " + MERGE_N + " 张一样的才合得动"); return; }
       /* 登录了就让服务器扣（榜上的数只认服务端）；断网退回本地 */
       if (ACCT.token) {
-        try { await api("/api/merge", { card: card.id }); }
+        try { const rj = await api("/api/merge", { card: card.id }); applyLevel(rj.stats); }
         catch (e) { toast("服务器没应答：" + e.message); return; }
       }
       cc[from] -= MERGE_N;
@@ -686,6 +686,27 @@
   }
 
   /* ---------- 顶栏数据 ---------- */
+  /* 等级奖励：服务端给出「累计已发 grant」，本地只领差额（S.quota 一直在本地） */
+  function applyLevel(st) {
+    if (!st || st.lv == null) return;
+    const who = (ACCT.user && ACCT.user.name) || "";
+    if (S.grantWho !== who) { S.grantWho = who; S.grantSeen = 0; }
+    const seen = Number(S.grantSeen || 0), grant = Number(st.grant || 0);
+    if (grant > seen) {
+      const add = grant - seen;
+      S.quota += add;
+      S.grantSeen = grant;
+      toast("升到 LV" + st.lv + "，奖励 " + add.toLocaleString() + " 抽");
+    } else {
+      S.grantSeen = grant;
+    }
+    S.lv = Number(st.lv) || 0;
+    S.score = Number(st.score || 0);
+    S.lvNeed = Number(st.need || 0);
+    save();
+    renderStat();
+  }
+
   function renderStat() {
     $("#stat").textContent = "已收集 " + ownedCount() + " / " + TOTAL.toLocaleString();
     $("#stat2").textContent = "累计 " + S.pulls + " 抽";
@@ -696,6 +717,14 @@
     $("#draw1").disabled = S.quota < 1;
     $("#draw10").disabled = S.quota < 10;
     $("#draw100").disabled = S.quota < 100;
+    const lvEl = $("#statLv");
+    if (lvEl) {
+      lvEl.textContent = "LV" + (S.lv || 0);
+      const need = Number(S.lvNeed || 0), sc = Number(S.score || 0);
+      lvEl.title = need
+        ? "下一级 " + need.toLocaleString() + " 积分（还差 " + Math.max(0, need - sc).toLocaleString() + "）"
+        : "";
+    }
   }
 
   /* ---------- 事件 ---------- */
@@ -942,6 +971,7 @@
       ACCT.user = j.user; saveAcct(); paintAcct(); autoClaims();
       applyOwned(j.owned);
       const st = j.stats || {};
+      applyLevel(st);
       const put = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
       put("#stScore", Number(st.score || 0).toLocaleString());
       put("#stPulls", st.pulls || 0);

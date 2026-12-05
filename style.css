@@ -549,3 +549,4 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 .linkbtn:hover{color:#2f5c8c}
 .acct-reset{display:flex;flex-direction:column;gap:10px;margin-top:4px;padding:12px 14px;border-radius:12px;background:#f7f4ed;border:1px solid #ece6da}
 .acct-reset[hidden]{display:none}
+#statLv{color:#ffcf70;font-weight:700;letter-spacing:.3px}

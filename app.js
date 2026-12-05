@@ -753,6 +753,15 @@
   const selLeft = id => Math.max(0, copies(id) - 1);
   const selTotal = () => { let x = 0; sel.forEach(id => { x += selVal(id); }); return x; };
   const selTaken = () => { let x = 0; sel.forEach(id => { x += selLeft(id); }); return x; };
+  /* 按阶位批量选：当前列表里这一阶、且有重复的卡一起选上（再点一次取消这一阶） */
+  const tierIds = t => currentList().filter(c => copies(c.id) > 1 && tierOf(c.id) === t).map(c => c.id);
+  function selByTier(t) {
+    const ids = tierIds(t);
+    if (!ids.length) { toast("这一阶没有可分解的重复卡"); return; }
+    const allIn = ids.every(id => sel.has(id));
+    ids.forEach(id => { if (allIn) sel.delete(id); else sel.add(id); });
+    renderSelBar();
+  }
   function renderSelBar() {
     const bar = $("#selBar");
     if (!bar) return;
@@ -762,6 +771,11 @@
     $("#selCount").textContent = "已选 " + sel.size + " 张卡 · 拆 " + selTaken() + " 张";
     $("#selFrag").textContent = "≈ " + selTotal().toLocaleString() + " 碎片";
     $("#selDo").disabled = !selTotal();
+    document.querySelectorAll("#selBar .seltier").forEach(b => {
+      const ids = tierIds(b.dataset.stier);
+      b.classList.toggle("on", !!ids.length && ids.every(id => sel.has(id)));
+      b.disabled = !ids.length;
+    });
   }
   function toggleSel(id) {
     if (sel.has(id)) sel.delete(id); else sel.add(id);
@@ -776,7 +790,10 @@
     if (!sel.size) return;
     const gain = selTotal();
     const ids = Array.from(sel);
-    $("#selDo").disabled = true;
+    const doBtn = $("#selDo");
+    const doTxt = doBtn.textContent;
+    doBtn.disabled = true;
+    doBtn.textContent = "分解中…";
     try {
       const r = await api("/api/scrap", { cards: ids, mode: "dups" }, 20000);
       (r.list || []).forEach(it => {
@@ -794,6 +811,8 @@
     } catch (e) {
       toast("分解失败：" + errText(e));
       renderSelBar();
+    } finally {
+      doBtn.textContent = doTxt;
     }
   }
 
@@ -862,6 +881,7 @@
   });
   $("#selDo").addEventListener("click", () => { bulkScrap(); });
   $("#selExit").addEventListener("click", () => setSelMode(false));
+  document.querySelectorAll("#selBar .seltier").forEach(b => { b.addEventListener("click", () => selByTier(b.dataset.stier)); });
 
   $("#ownedOnly").addEventListener("click", () => {
     filt.ownedOnly = !filt.ownedOnly;

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=73">
+<link rel="stylesheet" href="style.css?v=74">
 </head>
 <body>
 
@@ -216,6 +216,12 @@
       <span id="selFrag" class="hint">≈ 0 碎片</span>
       <button id="selAll" class="btn ghost small">全选本页</button>
       <button id="selNone" class="btn ghost small">清空</button>
+      <span class="seltip">按阶位</span>
+      <button class="chip seltier" data-stier="UR">UR</button>
+      <button class="chip seltier" data-stier="SSR">SSR</button>
+      <button class="chip seltier" data-stier="SR">SR</button>
+      <button class="chip seltier" data-stier="R">R</button>
+      <button class="chip seltier" data-stier="N">N</button>
       <button id="selDo" class="btn alt small">分解</button>
       <button id="selExit" class="btn ghost small">退出</button>
     </div>
@@ -267,7 +273,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=73"></script>
+<script src="boot.js?v=74"></script>
 </body>
 </html>
 

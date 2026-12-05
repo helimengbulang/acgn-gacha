@@ -973,6 +973,8 @@
       const st = j.stats || {};
       applyLevel(st);
       const put = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
+      const lv = Number(st.lv) || 0;
+      put("#stLv", "LV" + lv);
       put("#stScore", Number(st.score || 0).toLocaleString());
       put("#stPulls", st.pulls || 0);
       put("#stCollect", st.collected || 0);
@@ -980,7 +982,11 @@
       const statTxt =
         "积分按每张卡的最高阶算一次：N 1 · R 5 · SR 50 · SSR 600 · UR 10000（重复不算）";
       if ($("#acctStat")) $("#acctStat").textContent = statTxt;
-      if ($("#acctStat2")) $("#acctStat2").textContent = statTxt;
+      if ($("#acctStat2")) $("#acctStat2").textContent =
+        "LV" + lv + " · 积分 " + Number(st.score || 0).toLocaleString() +
+        " · 抽数 " + Number(st.pulls || 0).toLocaleString() +
+        " · 收集 " + Number(st.collected || 0).toLocaleString() +
+        (st.need ? " · 下一级 " + Number(st.need).toLocaleString() : "");
     } catch (e) {
       if (/401/.test(e.message)) { ACCT = { token: "", user: null }; saveAcct(); paintAcct(); }
       acctMsg("服务器：" + e.message);

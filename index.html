@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=65">
+<link rel="stylesheet" href="style.css?v=66">
 </head>
 <body>
 
@@ -167,6 +167,7 @@
         </div>
 
         <div class="acct-stats" id="acctStats">
+          <div class="st lv"><b id="stLv">LV0</b><span>等级</span></div>
           <div class="st hi"><b id="stScore">0</b><span>积分</span></div>
           <div class="st"><b id="stPulls">0</b><span>抽数</span></div>
           <div class="st"><b id="stCollect">0</b><span>收集</span></div>
@@ -256,7 +257,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=65"></script>
+<script src="boot.js?v=66"></script>
 </body>
 </html>
 

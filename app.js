@@ -103,9 +103,12 @@
     return s;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  /* 登录后次数由服务端记账，前端只显示（ACCT 在下面才初始化，用 try 兜住 TDZ） */
+  function loggedIn() { try { return !!(ACCT && ACCT.token); } catch (e) { return false; } }
 
   /* 恢复次数 */
   function regen() {
+    if (loggedIn()) return;                 // 登录后次数由服务端每分钟结算，本地不再自己补
     const now = Date.now();
     if (S.quota >= MAXQ) { S.lastTick = now; return; }
     const gain = Math.floor((now - S.lastTick) / REGEN_MS);
@@ -221,8 +224,9 @@
       const sc = $("#s-card"); if (sc) sc.innerHTML = "";
     }
     regen();
+    const online = loggedIn();
     if (S.quota < n) { toast("可抽次数不够，等一下或拆卡换抽"); return; }
-    S.quota -= n;
+    if (!online) S.quota -= n;               // 登录后扣次数在服务端做
     S.pulls += n;
     drawBusy(true);
     try {
@@ -238,7 +242,15 @@
              这样 refreshMe 不会为了对账再拉一次整份 owned（D1 读额度就是被这个吃掉的） */
           if (res.stats) S.srvPulls = Number(res.stats.pulls || 0);
         }
-        catch (e) { toast("服务器没应答，这次只在本地记"); }
+        catch (e) {
+          if (online) {
+            /* 登录后不在本地兜底：否则服务器一抖就能白拿次数 */
+            S.pulls -= n; save(); renderStat();
+            toast("服务器没应答，稍后再试（这次没扣次数）");
+            return;
+          }
+          toast("服务器没应答，这次只在本地记");
+        }
       }
       const out = [];
       for (let i = 0; i < n; i++) {
@@ -249,7 +261,7 @@
         if (isNew) S.owned[card.id] = { c: zeroC(), t: Date.now() };
         const tc = tcOf(card.id);
         if (tc) tc[baseIdx(card.id)]++;               // 新抽到的都是这张卡的原始阶
-        S.quota += BONUS[card.tier] || 0;              // 阶位返还次数
+        if (!online) S.quota += BONUS[card.tier] || 0;   // 阶位返还次数（登录后由服务端加）
         out.push({ card, isNew, dup: before });
       }
       save();
@@ -704,9 +716,21 @@
   $("#modal").addEventListener("click", e => { if (e.target.id === "modal") $("#modal").hidden = true; });
 
   /* ---------- 接收赠卡 ---------- */
-  function redeem(code) {
+  async function redeem(code) {
     code = (code || "").trim().replace(/\s+/g, "");
     if (!code) return;
+    if (loggedIn()) {
+      try {
+        const r = await api("/api/redeem", { code }, 20000);
+        const cid = Number(r.card);
+        if (!S.owned[cid]) S.owned[cid] = { c: zeroC(), t: Date.now() };
+        const tc2 = tcOf(cid); if (tc2) tc2[baseIdx(cid)]++;
+        applyLevel(r.stats); save(); renderStat(); renderDex();
+        const c2 = byId.get(cid);
+        toast("收到「" + (c2 ? (c2.cn || c2.name) : "卡片") + "」×1");
+      } catch (e) { toast(e.message); }
+      return;
+    }
     if (/^G1/i.test(code)) { toast("旧版赠卡码已全部作废"); return; }
     let raw = "";
     try { raw = atob(code + "==".slice(0, (4 - code.length % 4) % 4)); } catch (e) { toast("赠卡码无效"); return; }
@@ -731,7 +755,7 @@
     const who = (ACCT.user && ACCT.user.name) || "";
     if (S.grantWho !== who) { S.grantWho = who; S.grantSeen = 0; }
     const seen = Number(S.grantSeen || 0), grant = Number(st.grant || 0);
-    if (grant > seen) {
+    if (grant > seen && !loggedIn()) {
       const add = grant - seen;
       S.quota += add;
       S.grantSeen = grant;
@@ -739,6 +763,7 @@
     } else {
       S.grantSeen = grant;
     }
+    if (st.quota != null) S.quota = Math.max(0, Number(st.quota) || 0);   // 次数唯一权威：服务端
     S.lv = Number(st.lv) || 0;
     S.score = Number(st.score || 0);
     S.lvNeed = Number(st.need || 0);
@@ -843,8 +868,15 @@
   $("#draw1").addEventListener("click", () => doPull(1));
   $("#draw10").addEventListener("click", () => doPull(10));
   $("#draw100").addEventListener("click", () => doPull(100));
-  $("#buy").addEventListener("click", () => {
+  $("#buy").addEventListener("click", async () => {
     if (S.frags < 1) return;
+    if (loggedIn()) {
+      try {
+        const r = await api("/api/buy", {}, 15000);
+        applyLevel(r.stats); renderStat(); toast("碎片 -1，可抽 +1");
+      } catch (e) { toast("换不了：" + e.message); }
+      return;
+    }
     S.frags -= 1; S.quota += 1; save(); renderStat(); toast("碎片 -1，可抽 +1");
   });
   $("#mute").addEventListener("click", () => {
@@ -1445,6 +1477,17 @@
 
   /* ---------- 定时 ---------- */
   setInterval(() => { regen(); renderStat(); }, 1000);
+  /* 登录后次数靠服务端结算：每分钟拉一次，回满就不再拉 */
+  setInterval(async () => {
+    if (!loggedIn()) return;
+    if (Number(S.quota || 0) >= MAXQ && document.hidden) return;
+    try {
+      const r = await api("/api/me");
+      applyLevel(r.stats || {});
+      if (r.claims != null) S.claims = Number(r.claims) | 0;
+      renderStat();
+    } catch (e) {}
+  }, 60000);
 
   /* ---------- 启动 ---------- */
   $("#mute").classList.toggle("off", muted);

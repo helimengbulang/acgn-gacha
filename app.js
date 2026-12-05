@@ -1064,9 +1064,9 @@
     });
 
     /* 登录方式切换：邮箱+密码 / 邮箱验证码 */
-    $("#loginCard .seg-b").forEach(b => b.addEventListener("click", () => {
+    $$("#loginCard .seg-b").forEach(b => b.addEventListener("click", () => {
       const code = b.dataset.mode === "code";
-      $("#loginCard .seg-b").forEach(x => x.classList.toggle("on", x === b));
+      $$("#loginCard .seg-b").forEach(x => x.classList.toggle("on", x === b));
       $("#pwRow").hidden = code;
       $("#codeRow").hidden = !code;
       $("#acctLogin").hidden = code;

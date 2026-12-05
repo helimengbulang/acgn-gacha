@@ -106,6 +106,20 @@
   /* 登录后次数由服务端记账，前端只显示（ACCT 在下面才初始化，用 try 兜住 TDZ） */
   function loggedIn() { try { return !!(ACCT && ACCT.token); } catch (e) { return false; } }
 
+  /* 账号就是邮箱：没登录就不许产生「归属不明的进度」，否则换台设备就长成另一个号 */
+  function needLogin(what) {
+    if (loggedIn()) return true;
+    toast((what || "这个操作") + "要先登录 —— 账号就是邮箱，换设备用同一个邮箱登录还是同一个号");
+    const card = $("#loginCard");
+    if (card) {
+      card.hidden = false;
+      try { card.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+    }
+    const mail = $("#acctMail");
+    if (mail) setTimeout(() => { try { mail.focus(); } catch (e) {} }, 320);
+    return false;
+  }
+
   /* 恢复次数 */
   function regen() {
     if (loggedIn()) return;                 // 登录后次数由服务端每分钟结算，本地不再自己补
@@ -214,6 +228,7 @@
        点抽卡就静默 return，一点反应都没有（连着点也只是静默返回）。
        现在：只有翻牌层真的盖在屏幕上才拦（并且给一句话）；否则先把残留状态修好再抽。 */
     if (pulling) { toast("上一手还在算，等一下"); return; }
+    if (!needLogin("抽卡")) return;
     /* 抽的是自己的卡：如果刚从别人的图鉴回来，先把只读数据源摘掉 */
     if (VIEWSRC) { VIEWSRC = null; page = 0; }
     if (stage.open) {
@@ -676,6 +691,7 @@
           if (cc.every(x => x <= 0)) delete S.owned[card.id];
         }
       };
+      if (!needLogin("分解")) return;
       if (!ACCT.token) {
         drop1(); S.frags += gain;
         save(); renderStat(); renderDex(); close();
@@ -719,6 +735,7 @@
   async function redeem(code) {
     code = (code || "").trim().replace(/\s+/g, "");
     if (!code) return;
+    if (!needLogin("收赠卡")) return;
     if (loggedIn()) {
       try {
         const r = await api("/api/redeem", { code }, 20000);
@@ -813,6 +830,7 @@
     if (selMode) toast("点卡片多选，选好点「分解」");
   }
   async function bulkScrap() {
+    if (!needLogin("分解")) return;
     if (!sel.size) return;
     const gain = selTotal();
     const ids = Array.from(sel);
@@ -887,6 +905,7 @@
   }
 
   $("#buy").addEventListener("click", async () => {
+    if (!needLogin("碎片换抽")) return;
     const n = buyCount();
     const have = Math.max(0, Math.floor(Number(S.frags) || 0));
     if (have < n) { toast("碎片不够：现在 " + have + "，需要 " + n); return; }
@@ -1128,6 +1147,8 @@
   function paintAcct() {
     const on = !!(ACCT.token && ACCT.user);
     const name = on ? (ACCT.user.name || "无名") : "未登录";
+    const mailEl = $("#acctMail2");
+    if (mailEl) mailEl.textContent = on ? (ACCT.user.email || "") : "";
     const form = $("#acctForm"); if (form) form.hidden = on;
     const loginCard = $("#loginCard"); if (loginCard) loginCard.hidden = on;
     const cardEl = $("#meCard"); if (cardEl) cardEl.hidden = !on;

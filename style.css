@@ -523,3 +523,13 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 }
 .claim-card[hidden] { display: none; }
 .claim-card .btn[disabled] { opacity: .55; }
+
+/* v43：我的资料并入图鉴顶部 */
+.dex-me { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
+.dex-me .acct-card, .dex-me .claim-card { margin: 0; }
+.dex-me .acct-head { align-items: center; }
+.dex-me .acct-name-btns { margin-top: 8px; gap: 8px; }
+.dex-me .acct-score-note { color: #7a7468; }
+#meCard[hidden], #loginCard[hidden], #claimCard[hidden], #editPanel[hidden], #acctEditRow[hidden] { display: none; }
+.dex-sep { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; color: #8a8478; font-size: 13px; }
+.dex-sep::before, .dex-sep::after { content: ""; height: 1px; flex: 1; background: #e3ddd0; }

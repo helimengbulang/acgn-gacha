@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=44">
 </head>
 <body>
 
@@ -29,7 +29,6 @@
     <button class="tab on" data-view="draw">抽卡</button>
     <button class="tab" data-view="dex">图鉴</button>
     <button class="tab" data-view="board" hidden>榜单</button>
-    <button class="tab" data-view="me" hidden>我的</button>
   </nav>
   <div class="stat">
     <span id="stat">已收集 0 / 221,445</span>
@@ -59,7 +58,7 @@
       <button id="redeemBtn" class="btn ghost">接收赠卡</button>
     </div>
 
-    <div class="rates">纯随机：22 万张全在一个池子里，没有概率　｜　十张同卡 → 合成一张高一阶　｜　回抽：R +10 / SR +100 / SSR +1000 / UR +10000 次　｜　登录每日领 2000 次，上传头像再领 1000 次</div>
+    <div class="rates">纯随机：22 万张全在一个池子里，没有概率　｜　十张同卡 → 合成一张高一阶　｜　回抽：R +10 / SR +100 / SSR +1000 / UR +10000 次　｜　首次登录送 2000 次，首次上传头像再送 1000 次</div>
 
     <div id="result" class="grid results"></div>
 
@@ -75,6 +74,86 @@
 
   <!-- 图鉴 -->
   <section id="view-dex" class="view">
+    <!-- 我的资料（已并入图鉴页） -->
+    <div class="dex-me" id="dexMe">
+      <!-- 未登录：登录 / 注册表单 -->
+      <div class="acct-card" id="loginCard">
+        <div class="acct-name-row"><b id="acctName">未登录</b></div>
+        <div class="acct-sub" id="acctStat">登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽</div>
+        <div id="acctForm" class="acct-form">
+          <div class="seg">
+            <button class="seg-b on" data-mode="pw" type="button">邮箱 + 密码</button>
+            <button class="seg-b" data-mode="code" type="button">邮箱验证码</button>
+          </div>
+          <label class="fld"><span>邮箱</span><input id="acctMail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" /></label>
+          <label class="fld" id="pwRow"><span>密码</span><input id="acctPw" type="password" autocomplete="current-password" placeholder="至少 6 位" /></label>
+          <div class="fld" id="codeRow" hidden>
+            <span>验证码</span>
+            <div class="fld-in">
+              <input id="acctCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" />
+              <button id="acctSend" class="btn ghost small" type="button">发验证码</button>
+            </div>
+          </div>
+          <div class="row acct-btns">
+            <button id="acctLogin" class="btn" type="button">登录</button>
+            <button id="acctReg" class="btn ghost" type="button">注册</button>
+            <button id="acctCodeIn" class="btn" type="button" hidden>验证码登录</button>
+          </div>
+          <p class="hint" id="acctMsg">登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。</p>
+        </div>
+      </div>
+
+      <!-- 登录奖励领取（登录后才出现） -->
+      <div class="claim-card" id="claimCard" hidden>
+        <button id="claimLogin" class="btn small" type="button">领取首次登录奖励 +2000 次</button>
+        <button id="claimAv" class="btn ghost small" type="button">首次上传头像再领 1000 次</button>
+      </div>
+
+      <!-- 已登录：头像 + 昵称 + 积分 + 编辑入口 -->
+      <div class="acct-card" id="meCard" hidden>
+        <div class="acct-head">
+          <div class="acct-av" id="acctAvatar" title="点头像看大图">
+            <img id="acctAvatarImg" alt="" hidden />
+            <span id="acctAvatarTxt">游</span>
+            <i class="acct-av-edit">看</i>
+          </div>
+          <div class="acct-id">
+            <div class="acct-name-row"><b id="acctName2">—</b></div>
+            <div class="acct-sub" id="acctStat2"></div>
+            <div class="row acct-name-btns">
+              <button id="acctEditBtn" class="btn ghost small" type="button">编辑个人信息</button>
+              <button id="acctQuit" class="mini-btn ghost" type="button">退出登录</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="acct-panel" id="editPanel" hidden>
+          <div class="acct-panel-head">
+            <b>编辑个人信息</b>
+            <button id="editClose" class="mini-btn ghost" type="button">收起</button>
+          </div>
+          <div class="row acct-panel-row">
+            <button id="acctAvChange" class="btn ghost small" type="button">换头像</button>
+            <span class="hint">点上面的头像可以看大图</span>
+          </div>
+          <div class="acct-edit" id="acctEditRow" hidden>
+            <input id="acctNameInput" maxlength="20" placeholder="新昵称（2–20 字，全站唯一）" />
+            <button id="acctNameSave" class="btn small" type="button">保存</button>
+            <button id="acctNameCancel" class="btn ghost small" type="button">取消</button>
+          </div>
+        </div>
+
+        <div class="acct-stats" id="acctStats">
+          <div class="st hi"><b id="stScore">0</b><span>积分</span></div>
+          <div class="st"><b id="stPulls">0</b><span>抽数</span></div>
+          <div class="st"><b id="stCollect">0</b><span>收集</span></div>
+          <div class="st"><b id="stBest">—</b><span>最好</span></div>
+        </div>
+        <p class="hint" id="meMsg"></p>
+      </div>
+      <input type="file" id="acctAvatarFile" accept="image/*" hidden />
+    </div>
+
     <div class="bar">
       <input id="search" class="search" type="search" placeholder="搜角色名 / 中文名 / 作品">
       <select id="sortby" class="sel">
@@ -126,108 +205,6 @@
     </div>
   </section>
 
-  <!-- 我的（登录 / 资料） -->
-  <section id="view-me" class="view">
-    <!-- 未登录：登录 / 注册表单 -->
-    <div class="acct-card" id="loginCard">
-      <div class="acct-name-row"><b id="acctName">未登录</b></div>
-      <div class="acct-sub" id="acctStat">登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽</div>
-      <div id="acctForm" class="acct-form">
-        <div class="seg">
-          <button class="seg-b on" data-mode="pw" type="button">邮箱 + 密码</button>
-          <button class="seg-b" data-mode="code" type="button">邮箱验证码</button>
-        </div>
-        <label class="fld"><span>邮箱</span><input id="acctMail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" /></label>
-        <label class="fld" id="pwRow"><span>密码</span><input id="acctPw" type="password" autocomplete="current-password" placeholder="至少 6 位" /></label>
-        <div class="fld" id="codeRow" hidden>
-          <span>验证码</span>
-          <div class="fld-in">
-            <input id="acctCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" />
-            <button id="acctSend" class="btn ghost small" type="button">发验证码</button>
-          </div>
-        </div>
-        <div class="row acct-btns">
-          <button id="acctLogin" class="btn" type="button">登录</button>
-          <button id="acctReg" class="btn ghost" type="button">注册</button>
-          <button id="acctCodeIn" class="btn" type="button" hidden>验证码登录</button>
-        </div>
-        <p class="hint" id="acctMsg">登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。</p>
-      </div>
-    </div>
-
-    <!-- 登录奖励领取（登录后才出现） -->
-    <div class="claim-card" id="claimCard" hidden>
-      <button id="claimLogin" class="btn small" type="button">领取登录奖励 +2000 次</button>
-      <button id="claimAv" class="btn ghost small" type="button">上传头像再领 1000 次</button>
-    </div>
-
-    <!-- 已登录：只有一个入口，点它才展开资料卡 -->
-    <div class="me-entry" id="meEntry" hidden>
-      <button id="acctEditBtn" class="btn" type="button">编辑个人信息</button>
-      <button id="acctQuit" class="mini-btn ghost" type="button">退出登录</button>
-    </div>
-
-    <!-- 资料卡 + 编辑项：默认全部收起 -->
-    <div class="acct-card" id="meCard" hidden>
-      <div class="acct-head">
-        <div class="acct-av" id="acctAvatar" title="点头像看大图">
-          <img id="acctAvatarImg" alt="" hidden />
-          <span id="acctAvatarTxt">游</span>
-          <i class="acct-av-edit">看</i>
-        </div>
-        <div class="acct-id">
-          <div class="acct-name-row"><b id="acctName2">—</b></div>
-          <div class="acct-sub" id="acctStat2"></div>
-        </div>
-      </div>
-
-      <div class="acct-panel" id="editPanel">
-        <div class="acct-panel-head">
-          <b>编辑个人信息</b>
-          <button id="editClose" class="mini-btn ghost" type="button">收起</button>
-        </div>
-        <div class="row acct-panel-row">
-          <button id="acctAvChange" class="btn ghost small" type="button">换头像</button>
-          <span class="hint">点上面的头像可以看大图</span>
-        </div>
-        <div class="acct-edit" id="acctEditRow">
-          <input id="acctNameInput" maxlength="20" placeholder="新昵称（2–20 字，全站唯一）" />
-          <button id="acctNameSave" class="btn small" type="button">保存</button>
-          <button id="acctNameCancel" class="btn ghost small" type="button">取消</button>
-        </div>
-      </div>
-
-      <div class="acct-stats" id="acctStats">
-        <div class="st hi"><b id="stScore">0</b><span>积分</span></div>
-        <div class="st"><b id="stPulls">0</b><span>抽数</span></div>
-        <div class="st"><b id="stCollect">0</b><span>收集</span></div>
-        <div class="st"><b id="stBest">—</b><span>最好</span></div>
-      </div>
-      <p class="hint" id="meMsg"></p>
-    </div>
-
-    <input type="file" id="acctAvatarFile" accept="image/*" hidden />
-  </section>
-  <!-- 玩家主页（从榜单点进来） -->
-  <section id="view-user" class="view">
-    <div class="user-card">
-      <button id="userBack" class="btn ghost small" type="button">← 回榜单</button>
-      <div class="user-hero">
-        <div class="user-av" id="userAvBox" title="点头像看大图">
-          <img id="userAvImg" alt="" hidden />
-          <span id="userAvTxt">?</span>
-        </div>
-        <b id="userName">—</b>
-      </div>
-      <div class="acct-stats" id="userStats">
-        <div class="st hi"><b id="uScore">0</b><span>积分</span></div>
-        <div class="st"><b id="uPulls">0</b><span>抽数</span></div>
-        <div class="st"><b id="uCollect">0</b><span>收集</span></div>
-        <div class="st"><b id="uBest">—</b><span>最好</span></div>
-      </div>
-      <p class="hint center" id="userMsg"></p>
-    </div>
-  </section>
 </main>
 
 <div id="stage" hidden>
@@ -256,7 +233,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=42"></script>
+<script src="boot.js?v=44"></script>
 </body>
 </html>
 

@@ -757,25 +757,33 @@
     const card = $("#claimCard"); if (card) card.hidden = !on;
     const b = $("#claimLogin"); if (!b || !on) return;
     const rec = claimRec().rec;
-    const got = rec.login === todayKey();
+    const got = !!rec.login;
     b.disabled = got;
-    b.textContent = got ? "今日登录奖励已领取 +2000" : "领取登录奖励 +2000 次";
+    b.textContent = got ? "首次登录奖励已领取 +2000" : "领取首次登录奖励 +2000 次";
     const av = $("#claimAv");
-    if (av) { av.disabled = !!rec.av; av.textContent = rec.av ? "头像奖励已领取 +1000" : "上传头像再领 1000 次"; }
+    if (av) { av.disabled = !!rec.av; av.textContent = rec.av ? "首次头像奖励已领取 +1000" : "首次上传头像再领 1000 次"; }
   }
   function claimLoginBonus() {
     if (!(ACCT.token && ACCT.user)) { acctMsg("先登录再领"); return; }
     const { all, k, rec } = claimRec();
-    if (rec.login === todayKey()) { renderClaims(); return; }
-    rec.login = todayKey(); all[k] = rec; claimSave(all);
-    grantQ(CLAIM_LOGIN, "登录奖励 +" + CLAIM_LOGIN + " 次");
+    if (rec.login) { renderClaims(); return; }
+    rec.login = 1; all[k] = rec; claimSave(all);
+    grantQ(CLAIM_LOGIN, "首次登录奖励 +" + CLAIM_LOGIN + " 次");
   }
   function grantAvatarBonus() {
     if (!(ACCT.token && ACCT.user)) return;
     const { all, k, rec } = claimRec();
     if (rec.av) { renderClaims(); return; }
-    rec.av = todayKey(); all[k] = rec; claimSave(all);
-    grantQ(CLAIM_AV, "头像奖励 +" + CLAIM_AV + " 次");
+    rec.av = 1; all[k] = rec; claimSave(all);
+    grantQ(CLAIM_AV, "首次头像奖励 +" + CLAIM_AV + " 次");
+  }
+
+  /* 老账号补发：登录/刷新后，没领过的一次性奖励自动补上（含早就有头像的号） */
+  function autoClaims() {
+    if (!(ACCT.token && ACCT.user)) return;
+    const rec = claimRec().rec;
+    if (!rec.login) claimLoginBonus();
+    if (ACCT.user.avatar && !rec.av) grantAvatarBonus();
   }
 
   /* 接口地址：默认同源（本机 server.mjs，或自己那台机器直接发 dist）。
@@ -821,22 +829,17 @@
     });
   }
 
-  /* 资料卡平时收起：只有点「编辑个人信息」才展开 */
+  /* 资料卡常驻图鉴顶部，只有「编辑个人信息」里的编辑项才收起 */
   function openEdit() {
-    const card = $("#meCard"), entry = $("#meEntry"), panel = $("#editPanel");
-    if (card) card.hidden = false;
-    if (entry) entry.hidden = true;
-    if (panel) panel.hidden = false;
+    if (!(ACCT.token && ACCT.user)) return;
+    const panel = $("#editPanel"); if (panel) panel.hidden = false;
     const row = $("#acctEditRow"); if (row) row.hidden = false;
     const inp = $("#acctNameInput");
     if (inp) { inp.value = (ACCT.user && ACCT.user.name) || ""; inp.focus(); }
   }
   function closeEdit() {
-    const card = $("#meCard"), entry = $("#meEntry"), panel = $("#editPanel");
-    if (card) card.hidden = true;
-    if (panel) panel.hidden = true;
+    const panel = $("#editPanel"); if (panel) panel.hidden = true;
     const row = $("#acctEditRow"); if (row) row.hidden = true;
-    if (entry) entry.hidden = !(ACCT.token && ACCT.user);
     const msg = $("#meMsg"); if (msg) msg.textContent = "";
   }
 
@@ -845,8 +848,8 @@
     const name = on ? (ACCT.user.name || "无名") : "未登录";
     const form = $("#acctForm"); if (form) form.hidden = on;
     const loginCard = $("#loginCard"); if (loginCard) loginCard.hidden = on;
-    const entry = $("#meEntry"), cardEl = $("#meCard");
-    if (entry) entry.hidden = !on || !!(cardEl && cardEl.hidden === false);
+    const cardEl = $("#meCard"); if (cardEl) cardEl.hidden = !on;
+    if (!on) closeEdit();
     if ($("#acctName")) $("#acctName").textContent = name;
     if ($("#acctName2")) $("#acctName2").textContent = name;
     const img = $("#acctAvatarImg"), txt = $("#acctAvatarTxt"), box = $("#acctAvatar");
@@ -858,7 +861,6 @@
     if (box) box.classList.toggle("has", !!url);
     const claimCard = $("#claimCard"); if (claimCard) claimCard.hidden = !on;
     if (!on) {
-      closeEdit();
       if ($("#acctStat")) $("#acctStat").textContent = "登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽";
       if ($("#acctStat2")) $("#acctStat2").textContent = "";
       const st = $("#acctStats"); if (st) st.hidden = true;
@@ -885,7 +887,7 @@
     if (!ACCT.token) return;
     try {
       const j = await api("/api/me?full=1");
-      ACCT.user = j.user; saveAcct(); paintAcct();
+      ACCT.user = j.user; saveAcct(); paintAcct(); autoClaims();
       applyOwned(j.owned);
       const st = j.stats || {};
       const put = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
@@ -943,6 +945,7 @@
   }
 
   let boardBy = "score";
+  const BOARD_AV = {};
   const BOARD_LABEL = { score: "积分", pulls: "抽数", collect: "收集张数", ssr: "SSR+UR 张数" };
 
   function avatarHTML(name, av) {
@@ -959,6 +962,7 @@
       if (!list.length) { ol.innerHTML = ""; $("#boardMsg").textContent = "还没有人上榜，去抽几发。"; return; }
       $("#boardMsg").textContent = "按" + (BOARD_LABEL[boardBy] || "") + "排名 · 共 " + list.length + " 人";
       ol.innerHTML = list.map((r, i) => {
+        BOARD_AV[r.name] = r.avatar || "";
         const cls = i < 3 ? " class=\"m" + (i + 1) + "\"" : "";
         return "<li" + cls + " data-name=\"" + esc(r.name) + "\"><span class=\"rk\">" + (i + 1) + "</span>" +
           avatarHTML(r.name, r.avatar) +
@@ -974,7 +978,7 @@
      纯静态托管（GitHub Pages）上不显示，免得点进去全是报错 */
   fetch(API_BASE + "/api/health").then(r => r.ok).then(ok => {
     if (!ok) return;
-    $$('.tab[data-view="board"], .tab[data-view="me"]').forEach(tb => { tb.hidden = false; });
+    $('.tab[data-view="board"]').forEach(tb => { tb.hidden = false; });
   }).catch(() => {});
 
   /* ---------- 视图切换 / 头像大图 / 玩家主页 ---------- */
@@ -982,7 +986,7 @@
     $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
     $$(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
     if (v === "board") renderBoard();
-    if (v === "me" && ACCT.token) refreshMe();
+    if (v === "dex" && ACCT.token) refreshMe();
   }
 
   function viewAvatar(url, name) {
@@ -994,40 +998,6 @@
     box.hidden = false;
   }
   function closeAvatar() { const b = $("#avView"); if (b) b.hidden = true; }
-
-  /* 别人（或自己）的主页：只显示公开资料 */
-  async function openUser(name) {
-    name = String(name || "").trim();
-    if (!name) return;
-    const put = (sel, v) => { const el = $(sel); if (el) el.textContent = v; };
-    const box = $("#userAvBox"), img = $("#userAvImg"), txt = $("#userAvTxt");
-    put("#userName", name);
-    put("#userMsg", "读取中…");
-    put("#uScore", "0"); put("#uPulls", "0"); put("#uCollect", "0"); put("#uBest", "—");
-    if (img) { img.hidden = true; img.removeAttribute("src"); }
-    if (txt) { txt.hidden = false; txt.textContent = name.slice(0, 1); }
-    if (box) { box.classList.remove("has"); box.dataset.avatar = ""; }
-    switchView("user");
-    try {
-      const j = await api("/api/user?name=" + encodeURIComponent(name));
-      const u = j.user || {}, st = j.stats || {};
-      put("#userName", u.name || name);
-      put("#uScore", Number(st.score || 0).toLocaleString());
-      put("#uPulls", st.pulls || 0);
-      put("#uCollect", st.collected || 0);
-      put("#uBest", st.bestTier || "—");
-      put("#userMsg", "");
-      if (u.avatar && img) {
-        img.src = u.avatar; img.hidden = false;
-        if (txt) txt.hidden = true;
-        if (box) { box.classList.add("has"); box.dataset.avatar = u.avatar; }
-      } else {
-        put("#userMsg", "这位还没设头像");
-      }
-    } catch (e) {
-      put("#userMsg", e.message);
-    }
-  }
 
   if ($("#claimLogin")) {
     $("#claimLogin").addEventListener("click", claimLoginBonus);
@@ -1042,17 +1012,14 @@
   if ($("#acctLogin")) {
     paintAcct();
 
-    $("#userBack").addEventListener("click", () => switchView("board"));
-    $("#userAvBox").addEventListener("click", () => {
-      const box = $("#userAvBox");
-      const av = (box && box.dataset.avatar) || "";
-      if (av) viewAvatar(av, $("#userName").textContent);
-      else $("#userMsg").textContent = "这位还没设头像";
-    });
     $("#avView").addEventListener("click", closeAvatar);
     $("#boardList").addEventListener("click", ev => {
       const li = ev.target && ev.target.closest ? ev.target.closest("li[data-name]") : null;
-      if (li) openUser(li.dataset.name);
+      if (!li) return;
+      const nm = li.dataset.name || "";
+      const av = BOARD_AV[nm] || "";
+      if (av) viewAvatar(av, nm);
+      else toast(nm + " 还没设头像");
     });
 
     /* 点头像 = 看大图；换头像单独一个按钮 */
@@ -1097,9 +1064,9 @@
     });
 
     /* 登录方式切换：邮箱+密码 / 邮箱验证码 */
-    $$("#view-board .seg-b").forEach(b => b.addEventListener("click", () => {
+    $("#loginCard .seg-b").forEach(b => b.addEventListener("click", () => {
       const code = b.dataset.mode === "code";
-      $$("#view-board .seg-b").forEach(x => x.classList.toggle("on", x === b));
+      $("#loginCard .seg-b").forEach(x => x.classList.toggle("on", x === b));
       $("#pwRow").hidden = code;
       $("#codeRow").hidden = !code;
       $("#acctLogin").hidden = code;
@@ -1121,9 +1088,9 @@
       boardBy = b.dataset.by;
       renderBoard();
     }));
-    $$(".tab").forEach(t => t.addEventListener("click", () => {
+    $(".tab").forEach(t => t.addEventListener("click", () => {
       if (t.dataset.view === "board") renderBoard();
-      if (t.dataset.view === "me" && ACCT.token) refreshMe();
+      if (t.dataset.view === "dex" && ACCT.token) refreshMe();
     }));
     if (ACCT.token) refreshMe();
   }

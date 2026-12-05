@@ -229,7 +229,14 @@
          没登录 / 服务器挂了 / 8 秒没回就本地抽，只是不上榜 */
       let got = null;
       if (ACCT.token) {
-        try { const res = await api("/api/pull", { n }, 8000); got = res.cards; applyLevel(res.stats); }
+        try {
+          const res = await api("/api/pull", { n }, 8000);
+          got = res.cards;
+          applyLevel(res.stats);
+          /* 本地图鉴已经按返回的卡自己更新了，把「服务器抽数」标成最新，
+             这样 refreshMe 不会为了对账再拉一次整份 owned（D1 读额度就是被这个吃掉的） */
+          if (res.stats) S.srvPulls = Number(res.stats.pulls || 0);
+        }
         catch (e) { toast("服务器没应答，这次只在本地记"); }
       }
       const out = [];
@@ -972,7 +979,11 @@
       const pullsNow = Number(st0.pulls || 0);
       const seen = S.srvPulls == null ? -1 : Number(S.srvPulls);
       let j = light;
-      if (!S.owned || !Object.keys(S.owned).length || pullsNow !== seen) {
+      /* 只有「本地没有图鉴数据」或「人在图鉴页且抽数对不上」才拉整份 owned。
+         以前每次抽完都会重新拉一遍（大号 6 万张 = 6 万行读），D1 免费额度就是这么被打满的。 */
+      const onDex = (() => { const v = $("#view-dex"); return !!(v && v.classList.contains("on")); })();
+      const needFull = !S.owned || !Object.keys(S.owned).length || (pullsNow !== seen && onDex);
+      if (needFull) {
         j = await api("/api/me?full=1");
         applyOwned(j.owned);
         S.srvPulls = Number((j.stats || {}).pulls || 0);

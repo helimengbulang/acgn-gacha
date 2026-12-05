@@ -210,6 +210,8 @@
        点抽卡就静默 return，一点反应都没有（连着点也只是静默返回）。
        现在：只有翻牌层真的盖在屏幕上才拦（并且给一句话）；否则先把残留状态修好再抽。 */
     if (pulling) { toast("上一手还在算，等一下"); return; }
+    /* 抽的是自己的卡：如果刚从别人的图鉴回来，先把只读数据源摘掉 */
+    if (VIEWSRC) { VIEWSRC = null; page = 0; }
     if (stage.open) {
       const box = $("#stage");
       if (box && !box.hidden) { toast("先把这一张收下"); return; }
@@ -238,7 +240,7 @@
         const before = isNew ? 0 : rawCount(card.id);
         if (isNew) S.owned[card.id] = { c: zeroC(), t: Date.now() };
         const tc = tcOf(card.id);
-        tc[baseIdx(card.id)]++;                        // 新抽到的都是这张卡的原始阶
+        if (tc) tc[baseIdx(card.id)]++;               // 新抽到的都是这张卡的原始阶
         S.quota += BONUS[card.tier] || 0;              // 阶位返还次数
         out.push({ card, isNew, dup: before });
       }
@@ -686,11 +688,7 @@
   }
 
   /* ---------- 事件 ---------- */
-  $$(".tab").forEach(t => t.addEventListener("click", () => {
-    $$(".tab").forEach(x => x.classList.toggle("on", x === t));
-    $$(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + t.dataset.view));
-    if (t.dataset.view === "dex") renderDex();
-  }));
+  $$(".tab").forEach(t => t.addEventListener("click", () => switchView(t.dataset.view)));
 
   $("#draw1").addEventListener("click", () => doPull(1));
   $("#draw10").addEventListener("click", () => doPull(10));
@@ -1138,7 +1136,7 @@
     if (v === "board") renderBoard();
     if (v === "draw") renderStat();
     paintDexOther();
-    if (v === "dex" && ACCT.token) refreshMe();
+    if (v === "dex") { renderDex(); if (ACCT.token) refreshMe(); }
   }
 
   function viewAvatar(url, name) {
@@ -1235,10 +1233,6 @@
       $$("#view-board .chip").forEach(x => x.classList.toggle("onb", x === b));
       boardBy = b.dataset.by;
       renderBoard();
-    }));
-    $$(".tab").forEach(t => t.addEventListener("click", () => {
-      if (t.dataset.view === "board") renderBoard();
-      if (t.dataset.view === "dex" && ACCT.token) refreshMe();
     }));
     if (ACCT.token) refreshMe();
   }

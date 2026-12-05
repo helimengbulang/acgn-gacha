@@ -863,7 +863,8 @@
   function renderStat() {
     $("#stat").textContent = "已收集 " + ownedCount() + " / " + TOTAL.toLocaleString();
     $("#stat2").textContent = "累计 " + S.pulls + " 抽";
-    $("#stat3").textContent = "碎片 " + Math.round(S.frags).toLocaleString();
+    /* 碎片也是账号资产：没登录不给数字，免得看着像"这个号的碎片" */
+  $("#stat3").textContent = "碎片 " + (loggedIn() ? Math.round(S.frags).toLocaleString() : "—");
     /* 没登录就没有「这个号的次数」：本地缓存不该显示成他的进度 */
     const on = loggedIn();
     $("#qnum").textContent = on ? S.quota : "—";
@@ -1166,7 +1167,7 @@
     if (box) box.classList.toggle("has", !!url);
     const claimCard = $("#claimCard"); if (claimCard) claimCard.hidden = !on;
     if (!on) {
-      if ($("#acctStat")) $("#acctStat").textContent = "登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽";
+      if ($("#acctStat")) $("#acctStat").textContent = "一个邮箱 = 一个账号 · 换设备用同一个邮箱登录，图鉴/次数/碎片都跟着走";
       if ($("#acctStat2")) $("#acctStat2").textContent = "";
       const st = $("#acctStats"); if (st) st.hidden = true;
     } else {

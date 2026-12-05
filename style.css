@@ -507,3 +507,19 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 #meCard[hidden], #loginCard[hidden] { display:none; }
 #meCard .acct-stats { margin-top:10px; }
 #meMsg:empty { display:none; }
+/* v42：登录奖励领取 */
+.claim-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: linear-gradient(165deg, #ffffff, #f7fbf5);
+  border: 1px solid #d9e6d2;
+  box-shadow: 0 4px 14px rgba(90, 120, 80, .07);
+}
+.claim-card[hidden] { display: none; }
+.claim-card .btn[disabled] { opacity: .55; }

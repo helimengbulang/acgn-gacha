@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
       <button id="redeemBtn" class="btn ghost">接收赠卡</button>
     </div>
 
-    <div class="rates">纯随机：22 万张全在一个池子里，没有概率　｜　十张同卡 → 合成一张高一阶　｜　回抽：R +1 / SR +3 / SSR +5 / UR +10 次</div>
+    <div class="rates">纯随机：22 万张全在一个池子里，没有概率　｜　十张同卡 → 合成一张高一阶　｜　回抽：R +10 / SR +100 / SSR +1000 / UR +10000 次　｜　登录每日领 2000 次，上传头像再领 1000 次</div>
 
     <div id="result" class="grid results"></div>
 
@@ -153,6 +153,12 @@
         </div>
         <p class="hint" id="acctMsg">登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。</p>
       </div>
+    </div>
+
+    <!-- 登录奖励领取（登录后才出现） -->
+    <div class="claim-card" id="claimCard" hidden>
+      <button id="claimLogin" class="btn small" type="button">领取登录奖励 +2000 次</button>
+      <button id="claimAv" class="btn ghost small" type="button">上传头像再领 1000 次</button>
     </div>
 
     <!-- 已登录：只有一个入口，点它才展开资料卡 -->
@@ -250,7 +256,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=41"></script>
+<script src="boot.js?v=42"></script>
 </body>
 </html>
 

@@ -15,7 +15,7 @@
   const TR = { N: 0, R: 1, SR: 2, SSR: 3, UR: 4 };
   /* 2026-12-05 主人定的：取消概率，整池等概率随机，22 万张卡谁都不特殊 */
   const MAXQ = 100, REGEN_MS = 60000;           // 基础 100 次，每分钟 +1
-  const BONUS = { N: 0, R: 1, SR: 3, SSR: 5, UR: 10 };   // 抽到返还次数
+  const BONUS = { N: 0, R: 10, SR: 100, SSR: 1000, UR: 10000 };   // 抽到返还次数
   const FRAG = { N: 0.1, R: 1, SR: 10, SSR: 100, UR: 0 };
   const MERGE_N = 10;                            // 十张一样的卡 → 合成一张高一级
   const KEY = "acgnGacha.v2", OLDKEY = "bgmGacha.v1";
@@ -744,6 +744,40 @@
   try { ACCT = JSON.parse(localStorage.getItem(AKEY) || "null") || ACCT; } catch (e) { /* 存档坏了就当没登录 */ }
   const saveAcct = () => { try { localStorage.setItem(AKEY, JSON.stringify(ACCT)); } catch (e) {} };
 
+  /* ---------- 次数奖励：登录每日 +2000，首次上传头像 +1000（本地存领取记录） ---------- */
+  const CLAIM_LOGIN = 2000, CLAIM_AV = 1000, CKEY = "acgn.claims.v1";
+  function claimAll() { try { return JSON.parse(localStorage.getItem(CKEY) || "{}") || {}; } catch (e) { return {}; } }
+  function claimSave(o) { try { localStorage.setItem(CKEY, JSON.stringify(o)); } catch (e) {} }
+  function claimUid() { return ACCT.user ? (ACCT.user.email || ACCT.user.name || "") : ""; }
+  function todayKey() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function claimRec() { const all = claimAll(), k = claimUid(); const rec = all[k] || (all[k] = {}); return { all, k, rec }; }
+  function grantQ(num, msg) { S.quota += num; save(); renderStat(); renderClaims(); if (msg) toast(msg); }
+  function renderClaims() {
+    const on = !!(ACCT.token && ACCT.user);
+    const card = $("#claimCard"); if (card) card.hidden = !on;
+    const b = $("#claimLogin"); if (!b || !on) return;
+    const rec = claimRec().rec;
+    const got = rec.login === todayKey();
+    b.disabled = got;
+    b.textContent = got ? "今日登录奖励已领取 +2000" : "领取登录奖励 +2000 次";
+    const av = $("#claimAv");
+    if (av) { av.disabled = !!rec.av; av.textContent = rec.av ? "头像奖励已领取 +1000" : "上传头像再领 1000 次"; }
+  }
+  function claimLoginBonus() {
+    if (!(ACCT.token && ACCT.user)) { acctMsg("先登录再领"); return; }
+    const { all, k, rec } = claimRec();
+    if (rec.login === todayKey()) { renderClaims(); return; }
+    rec.login = todayKey(); all[k] = rec; claimSave(all);
+    grantQ(CLAIM_LOGIN, "登录奖励 +" + CLAIM_LOGIN + " 次");
+  }
+  function grantAvatarBonus() {
+    if (!(ACCT.token && ACCT.user)) return;
+    const { all, k, rec } = claimRec();
+    if (rec.av) { renderClaims(); return; }
+    rec.av = todayKey(); all[k] = rec; claimSave(all);
+    grantQ(CLAIM_AV, "头像奖励 +" + CLAIM_AV + " 次");
+  }
+
   /* 接口地址：默认同源（本机 server.mjs，或自己那台机器直接发 dist）。
      静态托管（GitHub Pages）时把 index.html 里的 meta[name=gacha-api] 填成 Worker 地址。 */
   const API_BASE = (((document.querySelector('meta[name="gacha-api"]') || {}).content) || window.GACHA_API || "").replace(/\/+$/, "");
@@ -822,6 +856,7 @@
     }
     if (txt) { txt.hidden = !!url; txt.textContent = name.slice(0, 1); }
     if (box) box.classList.toggle("has", !!url);
+    const claimCard = $("#claimCard"); if (claimCard) claimCard.hidden = !on;
     if (!on) {
       closeEdit();
       if ($("#acctStat")) $("#acctStat").textContent = "登录后抽卡由服务器记账，才会上榜 · 不登录照样能抽";
@@ -829,6 +864,7 @@
       const st = $("#acctStats"); if (st) st.hidden = true;
     } else {
       const st = $("#acctStats"); if (st) st.hidden = false;
+      renderClaims();
     }
   }
 
@@ -993,6 +1029,16 @@
     }
   }
 
+  if ($("#claimLogin")) {
+    $("#claimLogin").addEventListener("click", claimLoginBonus);
+    $("#claimAv").addEventListener("click", () => {
+      if (!(ACCT.token && ACCT.user)) { acctMsg("先登录再换头像"); return; }
+      if (claimRec().rec.av) { acctMsg("头像奖励已经领过了"); return; }
+      $("#acctAvatarFile").click();
+    });
+    renderClaims();
+  }
+
   if ($("#acctLogin")) {
     paintAcct();
 
@@ -1028,7 +1074,7 @@
         const url = await shrinkImage(f, 128, 0.85);
         const j = await api("/api/profile", { avatar: url });
         ACCT.user = Object.assign({}, ACCT.user, { avatar: j.avatar || url, name: j.name || ACCT.user.name });
-        saveAcct(); paintAcct(); acctMsg("头像换好了"); renderBoard();
+        saveAcct(); paintAcct(); acctMsg("头像换好了"); renderBoard(); grantAvatarBonus();
       } catch (e) { acctMsg("换头像失败：" + e.message); }
     });
 

@@ -44,9 +44,34 @@
 
   /* 阶位顺序（合成升级用）：N → R → SR → SSR → UR */
   const ORDER = ["N", "R", "SR", "SSR", "UR"];
-  /* 这张卡现在实际是几阶：被合成过就往上跳（UR 之后不再升） */
-  const tierOf = id => { const base = TR[byId.get(id).tier]; return ORDER[Math.min(base + (S.up[id] | 0), ORDER.length - 1)]; };
-  const upOf = id => (S.up[id] | 0);
+  const zeroC = () => [0, 0, 0, 0, 0];
+  /* 每张卡在每一阶各有几张：S.owned[id].c = [N, R, SR, SSR, UR]。
+     十张低阶合一 → 1 张高阶（剩几张低阶还留在原阶，不会被顺手升掉）。
+     旧存档只有 n（张数）+ S.up（升过几阶），第一次读到时在这里转成 c。 */
+  const tcOf = id => {
+    const o = S.owned[id];
+    if (!o) return null;
+    if (!o.c) {
+      const base = TR[(byId.get(id) || {}).tier] || 0;
+      o.c = zeroC();
+      o.c[Math.min(base + (((S.up && S.up[id]) | 0)), ORDER.length - 1)] = o.n || 0;
+      delete o.n;
+    }
+    return o.c;
+  };
+  const baseIdx = id => TR[(byId.get(id) || {}).tier] || 0;
+  const topIdx = id => { const c = tcOf(id); if (!c) return 0; for (let i = c.length - 1; i >= 0; i--) if (c[i] > 0) return i; return 0; };
+  /* 这张卡现在实际是几阶：有高阶就按最高那一阶显示（UR 之后不再升） */
+  const tierOf = id => ORDER[topIdx(id)];
+  const upOf = id => Math.max(0, topIdx(id) - baseIdx(id));
+  /* 可合成的阶：自己手里「够十张」的最高那一阶（UR 到顶就不合了）。
+     不能只看 topIdx —— 手里 1 张 R + 20 张 N 时，合成按钮得指向 N，不然 N 永远用不掉。 */
+  const mergeIdx = id => {
+    const c = tcOf(id);
+    if (!c) return -1;
+    for (let i = c.length - 2; i >= 0; i--) if (c[i] >= MERGE_N) return i;
+    return -1;
+  };
 
   function load() {
     let s = null;
@@ -88,10 +113,10 @@
   }
 
   const ownedCount = () => Object.keys(S.owned).length;
-  /* 持有「张数」按最低阶折算：1 张 UR = 10 张 SSR = … = 10000 张 N */
-  const copies = id => { let n = S.owned[id] ? S.owned[id].n : 0; for (let u = upOf(id); u > 0; u--) n *= MERGE_N; return n; };
-  /* 实际张数（不含折算），弹层里显示「×N」用这个 */
-  const rawCount = id => (S.owned[id] ? S.owned[id].n : 0);
+  /* 手上有几张：各阶加起来（合成过的按手里实际张数算，不折算） */
+  const copies = id => { const c = tcOf(id); return c ? c.reduce((a, b) => a + b, 0) : 0; };
+  /* 当前最高阶上有几张（拆卡 / 送人只能动这一阶） */
+  const rawCount = id => { const c = tcOf(id); return c ? c[topIdx(id)] : 0; };
 
   /* ---------- 音效 ---------- */
   let AC = null, muted = S.muted;
@@ -179,9 +204,10 @@
       const card = rollOne();
       const isNew = !S.owned[card.id];
       const before = isNew ? 0 : rawCount(card.id);
-      if (isNew) S.owned[card.id] = { n: 1, t: Date.now() };
-      else S.owned[card.id].n++;
-      S.quota += BONUS[card.tier] || 0;               // 阶位返还次数
+      if (isNew) S.owned[card.id] = { c: zeroC(), t: Date.now() };
+      const tc = tcOf(card.id);
+      tc[baseIdx(card.id)]++;                        // 新抽到的都是这张卡的原始阶
+      S.quota += BONUS[card.tier] || 0;              // 阶位返还次数
       out.push({ card, isNew, dup: before });
     }
     save();
@@ -512,11 +538,14 @@
 
   /* ---------- 弹层 ---------- */
   function openModal(card) {
-    const up = upOf(card.id);
-    const n = rawCount(card.id);              // 当前阶位上的张数
-    const shown = tierOf(card.id);
-    const nextT = up + TR[card.tier] < ORDER.length - 1 ? ORDER[TR[card.tier] + up + 1] : null;
-    const canMerge = n >= MERGE_N && shown !== "UR";
+    const c = tcOf(card.id);
+    const tIdx = topIdx(card.id);             // 当前最高阶（有高阶卡就按高阶显示）
+    const n = c ? c[tIdx] : 0;                // 这一阶上有几张
+    const shown = ORDER[tIdx];
+    const mi = mergeIdx(card.id);             // 手里够 10 张的最高那一阶（UR 到顶为 -1）
+    const canMerge = mi >= 0;
+    const mFrom = canMerge ? ORDER[mi] : "";
+    const mNext = canMerge ? ORDER[mi + 1] : "";
     const box = $("#modalbox");
     box.innerHTML =
       '<div class="media"><img data-art="' + card.id + '" alt=""></div>' +
@@ -524,12 +553,12 @@
       '<div class="mrow">' + esc(card.name) + (card.cn ? "" : "") + "<br>" +
       esc(card.work || "—") + "　" + fmtDate(card.date) + "<br>" +
       "收藏 " + card.collects + "　·　全站第 " + card.globalRank + " 名" +
-      (n ? "　·　持有 ×" + n : "　·　未持有") +
-      (up ? "　·　已升 " + up + " 阶" : "") + "</div>" +
+      (n ? "　·　持有 " + shown + " ×" + n + (copies(card.id) > n ? "（各阶共 " + copies(card.id) + " 张）" : "") : "　·　未持有") +
+      (upOf(card.id) ? "　·　已升 " + upOf(card.id) + " 阶" : "") + "</div>" +
       '<div class="row">' +
-      (canMerge ? '<button class="btn small" id="mMerge">合成 1 张 ' + nextT + "（消耗 " + MERGE_N + " 张 " + shown + "）</button>" : "") +
-      (!up && n > 1 ? '<button class="btn small" id="mFrag">分解 1 张（+' + FRAG[card.tier] + ' 碎片）</button>' : "") +
-      (!up && n > 1 ? '<button class="btn small" id="mGift">赠送给别人</button>' : "") +
+      (canMerge ? '<button class="btn small" id="mMerge">合成 1 张 ' + mNext + "（消耗 " + MERGE_N + " 张 " + mFrom + "）</button>" : "") +
+      (n > 1 && FRAG[shown] > 0 ? '<button class="btn small" id="mFrag">分解 1 张 ' + shown + "（+" + FRAG[shown] + ' 碎片）</button>' : "") +
+      (n > 1 ? '<button class="btn small" id="mGift">赠送给别人</button>' : "") +
       '<button class="btn ghost small" id="mClose">关闭</button></div>' +
       '<div id="mGiftBox"></div>';
     $("#modal").hidden = false;
@@ -543,26 +572,31 @@
 
     const mb = box.querySelector("#mMerge");
     if (mb) mb.addEventListener("click", () => {
-      S.owned[card.id].n -= MERGE_N;
-      S.up[card.id] = up + 1;
+      const cc = tcOf(card.id), from = mergeIdx(card.id);
+      if (!cc || from < 0) { toast("要 " + MERGE_N + " 张一样的才合得动"); return; }
+      cc[from] -= MERGE_N;
+      cc[from + 1] = (cc[from + 1] || 0) + 1;
       save(); renderStat(); renderDex(); close();
-      toast("合成成功 → " + ORDER[TR[card.tier] + up + 1] + " 阶「" + (card.cn || card.name) + "」");
+      toast("合成成功 → " + ORDER[from + 1] + " 阶「" + (card.cn || card.name) + "」");
     });
 
     const fb = box.querySelector("#mFrag");
     if (fb) fb.addEventListener("click", () => {
-      S.owned[card.id].n--; S.frags += FRAG[card.tier];
-      if (S.owned[card.id].n <= 0) delete S.owned[card.id];
+      const cc = tcOf(card.id), from = topIdx(card.id);
+      cc[from]--;
+      S.frags += FRAG[ORDER[from]] || 0;
+      if (cc.every(x => x <= 0)) delete S.owned[card.id];
       save(); renderStat(); renderDex(); close();
-      toast("分解完成，碎片 +" + FRAG[card.tier]);
+      toast("分解完成，碎片 +" + FRAG[ORDER[from]]);
     });
     const gb = box.querySelector("#mGift");
     if (gb) gb.addEventListener("click", () => {
       /* 一次性赠卡码：G2 + 卡 id + 随机串；服务器没有，靠接收方本地记「用过」拦第二次 */
       const nonce = Math.random().toString(36).slice(2, 10);
       const code = btoa("G2:" + card.id + ":" + nonce).replace(/=+$/, "");
-      S.owned[card.id].n--;
-      if (S.owned[card.id].n <= 0) delete S.owned[card.id];
+      const cc = tcOf(card.id), from = topIdx(card.id);
+      cc[from]--;
+      if (cc.every(x => x <= 0)) delete S.owned[card.id];
       save(); renderStat(); renderDex();
       const holder = box.querySelector("#mGiftBox");
       holder.innerHTML =
@@ -588,8 +622,9 @@
     if (S.codes[code]) { toast("这个赠卡码已经用过了"); return; }
     const card = byId.get(id);
     if (!card) { toast("这张卡不在卡池里"); return; }
-    if (!S.owned[id]) S.owned[id] = { n: 1, t: Date.now() };
-    else S.owned[id].n++;
+    if (!S.owned[id]) S.owned[id] = { c: zeroC(), t: Date.now() };
+    const tc = tcOf(id);
+    tc[baseIdx(id)]++;                       // 收到的也是这张卡的原始阶
     S.codes[code] = Date.now();
     save(); renderStat(); renderDex();
     toast("收到「" + (card.cn || card.name) + "」×1");

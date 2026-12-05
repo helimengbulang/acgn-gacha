@@ -3,7 +3,7 @@
    2) app.js / style.css 走「网络优先」，?v= 一改就生效
    3) 图片交给浏览器自己的 HTTP 缓存，SW 不插手
 */
-var VER = "acgn-v30";
+var VER = "acgn-v31";
 
 self.addEventListener("install", function () { self.skipWaiting(); });
 

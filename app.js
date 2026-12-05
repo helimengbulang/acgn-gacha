@@ -864,8 +864,10 @@
     $("#stat").textContent = "已收集 " + ownedCount() + " / " + TOTAL.toLocaleString();
     $("#stat2").textContent = "累计 " + S.pulls + " 抽";
     $("#stat3").textContent = "碎片 " + Math.round(S.frags).toLocaleString();
-    $("#qnum").textContent = S.quota;
-    $("#qfill").style.width = Math.max(0, Math.min(100, (S.quota / MAXQ) * 100)) + "%";
+    /* 没登录就没有「这个号的次数」：本地缓存不该显示成他的进度 */
+    const on = loggedIn();
+    $("#qnum").textContent = on ? S.quota : "—";
+    $("#qfill").style.width = (on ? Math.max(0, Math.min(100, (S.quota / MAXQ) * 100)) : 0) + "%";
     paintBuy();
     $("#draw1").disabled = S.quota < 1;
     $("#draw10").disabled = S.quota < 10;

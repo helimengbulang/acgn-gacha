@@ -41,6 +41,9 @@
 
   /* ---------- 存档 ---------- */
   let S = load();
+  /* 别人的图鉴（只读）：非 null 时所有「我有什么卡」的读取都走它 */
+  let VIEWSRC = null;
+  const ownedSrc = () => (VIEWSRC ? VIEWSRC.owned : S.owned);
 
   /* 阶位顺序（合成升级用）：N → R → SR → SSR → UR */
   const ORDER = ["N", "R", "SR", "SSR", "UR"];
@@ -49,12 +52,12 @@
      十张低阶合一 → 1 张高阶（剩几张低阶还留在原阶，不会被顺手升掉）。
      旧存档只有 n（张数）+ S.up（升过几阶），第一次读到时在这里转成 c。 */
   const tcOf = id => {
-    const o = S.owned[id];
+    const o = ownedSrc()[id];
     if (!o) return null;
     if (!o.c) {
       const base = TR[(byId.get(id) || {}).tier] || 0;
       o.c = zeroC();
-      o.c[Math.min(base + (((S.up && S.up[id]) | 0)), ORDER.length - 1)] = o.n || 0;
+      o.c[Math.min(base + ((!VIEWSRC && S.up && S.up[id]) | 0), ORDER.length - 1)] = o.n || 0;
       delete o.n;
     }
     return o.c;
@@ -495,7 +498,7 @@
   function currentList() {
     let arr;
     if (filt.ownedOnly) {
-      arr = Object.keys(S.owned).map(id => byId.get(+id)).filter(Boolean);
+      arr = Object.keys(ownedSrc()).map(id => byId.get(+id)).filter(Boolean);
     } else {
       arr = cards;
     }
@@ -539,7 +542,9 @@
       grid.innerHTML = '<div class="hint" style="grid-column:1/-1;padding:20px 0">没有匹配的卡</div>';
     }
     $("#pageinfo").textContent = (page + 1) + " / " + pages;
-    $("#dexcount").textContent = "共 " + arr.length + " 张" + (filt.ownedOnly ? "（已收集）" : "（全部卡池）");
+    $("#dexcount").textContent = VIEWSRC
+      ? ("共 " + arr.length + " 张（" + VIEWSRC.name + " 的收藏）")
+      : ("共 " + arr.length + " 张" + (filt.ownedOnly ? "（已收集）" : "（全部卡池）"));
     $("#prev").disabled = page <= 0;
     $("#next").disabled = page >= pages - 1;
   }
@@ -580,6 +585,7 @@
 
     const mb = box.querySelector("#mMerge");
     if (mb) mb.addEventListener("click", async () => {
+      if (VIEWSRC) { toast("这是别人的图鉴，只能看"); return; }
       const cc = tcOf(card.id), from = mergeIdx(card.id);
       if (!cc || from < 0) { toast("要 " + MERGE_N + " 张一样的才合得动"); return; }
       /* 登录了就让服务器扣（榜上的数只认服务端）；断网退回本地 */
@@ -595,6 +601,7 @@
 
     const fb = box.querySelector("#mFrag");
     if (fb) fb.addEventListener("click", () => {
+      if (VIEWSRC) { toast("这是别人的图鉴，只能看"); return; }
       const cc = tcOf(card.id), from = topIdx(card.id);
       cc[from]--;
       S.frags += FRAG[ORDER[from]] || 0;
@@ -982,10 +989,53 @@
   }).catch(() => {});
 
   /* ---------- 视图切换 / 头像大图 / 玩家主页 ---------- */
+  function paintDexOther() {
+    const box = $("#dexOther"); if (!box) return;
+    const on = !!VIEWSRC;
+    box.hidden = !on;
+    const me = $("#dexMe"); if (me) me.hidden = on;
+    if (!on) return;
+    if ($("#dexOtherName")) $("#dexOtherName").textContent = VIEWSRC.name;
+    const av = VIEWSRC.avatar || "";
+    const img = $("#dexOtherImg"), txt = $("#dexOtherTxt"), circ = $("#dexOtherAv");
+    if (img) { if (av) { img.src = av; img.hidden = false; } else { img.hidden = true; img.removeAttribute("src"); } }
+    if (txt) { txt.hidden = !!av; txt.textContent = (VIEWSRC.name || "?").slice(0, 1); }
+    if (circ) circ.classList.toggle("has", !!av);
+    const st = VIEWSRC.stats || {};
+    if ($("#dexOtherScore")) $("#dexOtherScore").textContent = "积分 " + ((st.score || 0).toLocaleString());
+    if ($("#dexOtherSub")) $("#dexOtherSub").textContent =
+      "抽数 " + (st.pulls || 0) + "　·　收集 " + (st.collected || 0) + "　·　最高 " + (st.bestTier || "—");
+  }
+  async function openUserDex(name) {
+    if (!name) return;
+    switchView("dex");
+    VIEWSRC = { name: name, avatar: BOARD_AV[name] || "", stats: {}, owned: {} };
+    filt.ownedOnly = true;
+    const ow = $("#ownedOnly"); if (ow) ow.classList.add("on");
+    page = 0; paintDexOther(); renderDex();
+    try {
+      const j = await api("/api/user?name=" + encodeURIComponent(name) + "&full=1");
+      const own = {};
+      (j.owned || []).forEach(r => {
+        const cid = r[0], t = Math.max(0, Math.min(4, r[1] | 0)), n = r[2] | 0;
+        const o = own[cid] || (own[cid] = { c: [0, 0, 0, 0, 0] });
+        o.c[t] += n;
+      });
+      VIEWSRC = { name: j.user.name, avatar: j.user.avatar || "", stats: j.stats || {}, owned: own };
+      paintDexOther(); renderDex();
+    } catch (e) { toast("没读到 TA 的图鉴：" + e.message); }
+  }
+  function closeUserDex() {
+    if (!VIEWSRC) return;
+    VIEWSRC = null; page = 0; paintDexOther(); renderDex();
+    if (ACCT.token) refreshMe();
+  }
+
   function switchView(v) {
     $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
     $$(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
     if (v === "board") renderBoard();
+    paintDexOther();
     if (v === "dex" && ACCT.token) refreshMe();
   }
 
@@ -1013,11 +1063,17 @@
     paintAcct();
 
     $("#avView").addEventListener("click", closeAvatar);
+    if ($("#dexBack")) $("#dexBack").addEventListener("click", closeUserDex);
+    if ($("#dexOtherAv")) $("#dexOtherAv").addEventListener("click", () => {
+      if (VIEWSRC && VIEWSRC.avatar) viewAvatar(VIEWSRC.avatar, VIEWSRC.name);
+      else toast("这位还没设头像");
+    });
     $("#boardList").addEventListener("click", ev => {
       const li = ev.target && ev.target.closest ? ev.target.closest("li[data-name]") : null;
       if (!li) return;
       const nm = li.dataset.name || "";
-      const av = BOARD_AV[nm] || "";
+      openUserDex(nm);
+    const av = BOARD_AV[nm] || "";
       if (av) viewAvatar(av, nm);
       else toast(nm + " 还没设头像");
     });

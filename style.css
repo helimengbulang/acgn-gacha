@@ -533,3 +533,11 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 #meCard[hidden], #loginCard[hidden], #claimCard[hidden], #editPanel[hidden], #acctEditRow[hidden] { display: none; }
 .dex-sep { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; color: #8a8478; font-size: 13px; }
 .dex-sep::before, .dex-sep::after { content: ""; height: 1px; flex: 1; background: #e3ddd0; }
+
+/* v48：别人的图鉴（只读） */
+.dex-other { margin: 0 0 12px; padding: 14px 16px; border-radius: 14px; background: linear-gradient(165deg,#ffffff,#fbf9f4); border: 1px solid #ddd8cd; box-shadow: 0 6px 18px rgba(120,110,90,.08); }
+.dex-other[hidden] { display: none; }
+.dex-other-head { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.dex-other-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dex-other-info b { font-size: 1.05rem; color: #3d3a33; }
+.dex-other .acct-av { cursor: pointer; }

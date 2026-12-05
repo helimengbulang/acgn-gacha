@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=47">
+<link rel="stylesheet" href="style.css?v=48">
 </head>
 <body>
 
@@ -74,6 +74,18 @@
 
   <!-- 图鉴 -->
   <section id="view-dex" class="view">
+    <!-- 别人的图鉴（只读） -->
+    <div class="dex-other" id="dexOther" hidden>
+      <button class="btn ghost small" id="dexBack" type="button">← 我的图鉴</button>
+      <div class="dex-other-head">
+        <div class="acct-av has" id="dexOtherAv"><img id="dexOtherImg" alt="" hidden /><span id="dexOtherTxt">?</span></div>
+        <div class="dex-other-info">
+          <b id="dexOtherName">—</b>
+          <div class="acct-sub" id="dexOtherScore">积分 0</div>
+          <div class="acct-sub" id="dexOtherSub"></div>
+        </div>
+      </div>
+    </div>
     <!-- 我的资料（已并入图鉴页） -->
     <div class="dex-me" id="dexMe">
       <!-- 未登录：登录 / 注册表单 -->
@@ -233,7 +245,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=47"></script>
+<script src="boot.js?v=48"></script>
 </body>
 </html>
 

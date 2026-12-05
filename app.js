@@ -99,6 +99,7 @@
     s.codes = s.codes || {};  // 已用过的赠送码（一次性）
     if (typeof s.quota !== "number") s.quota = MAXQ;
     if (!s.lastTick) s.lastTick = Date.now();
+    s.claims = s.claims | 0;   // 服务端奖励位：1=首登已领 2=首头像已领
     return s;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -952,33 +953,44 @@
     const card = $("#claimCard"); if (card) card.hidden = !on;
     const b = $("#claimLogin"); if (!b || !on) return;
     const rec = claimRec().rec;
-    const got = !!rec.login;
+    const got = !!(S.claims & 1 || rec.login);
+    const gotAv = !!(S.claims & 2 || rec.av);
     b.disabled = got;
     b.textContent = got ? "首次登录奖励已领取 +2000" : "领取首次登录奖励 +2000 次";
     const av = $("#claimAv");
-    if (av) { av.disabled = !!rec.av; av.textContent = rec.av ? "首次头像奖励已领取 +1000" : "首次上传头像再领 1000 次"; }
+    if (av) { av.disabled = gotAv; av.textContent = gotAv ? "首次头像奖励已领取 +1000" : "首次上传头像再领 1000 次"; }
   }
-  function claimLoginBonus() {
+  async function claimBonus(k) {
     if (!(ACCT.token && ACCT.user)) { acctMsg("先登录再领"); return; }
-    const { all, k, rec } = claimRec();
-    if (rec.login) { renderClaims(); return; }
-    rec.login = 1; all[k] = rec; claimSave(all);
-    grantQ(CLAIM_LOGIN, "首次登录奖励 +" + CLAIM_LOGIN + " 次");
+    const bit = k === "login" ? 1 : 2;
+    if (S.claims & bit) { renderClaims(); return; }
+    let j = null;
+    try { j = await api("/api/claim", { k: k }, 10000); }
+    catch (e) { toast("领奖失败：" + e.message); return; }
+    S.claims = (j.claims | 0) || (S.claims | bit);
+    const { all, k: ck, rec } = claimRec();
+    if (k === "login") rec.login = 1; else rec.av = 1;
+    all[ck] = rec; claimSave(all);
+    if (j.added) grantQ(j.added, (k === "login" ? "首次登录奖励 +" : "首次头像奖励 +") + j.added + " 次");
+    else { save(); renderClaims(); }
   }
-  function grantAvatarBonus() {
-    if (!(ACCT.token && ACCT.user)) return;
-    const { all, k, rec } = claimRec();
-    if (rec.av) { renderClaims(); return; }
-    rec.av = 1; all[k] = rec; claimSave(all);
-    grantQ(CLAIM_AV, "首次头像奖励 +" + CLAIM_AV + " 次");
-  }
+  function claimLoginBonus() { return claimBonus("login"); }
+  function grantAvatarBonus() { return claimBonus("av"); }
 
-  /* 老账号补发：登录/刷新后，没领过的一次性奖励自动补上（含早就有头像的号） */
-  function autoClaims() {
+  /* 老账号迁移 + 自动补发：一次性奖励一律以服务端 users.claims 为准，
+     本地记录只在上报一次时用来「置位」，不再是发放依据（换浏览器/换设备不能重领）。 */
+  async function autoClaims() {
     if (!(ACCT.token && ACCT.user)) return;
-    const rec = claimRec().rec;
-    if (!rec.login) claimLoginBonus();
-    if (ACCT.user.avatar && !rec.av) grantAvatarBonus();
+    const { rec } = claimRec();
+    const sync = {};
+    if (rec.login) sync.login = 1;
+    if (rec.av) sync.av = 1;
+    try {
+      const j = await api("/api/claim", { sync: sync }, 10000);
+      S.claims = j.claims | 0; save(); renderClaims();
+    } catch (e) { return; }   // 离线就先算了，刷新时再同步
+    if (!(S.claims & 1)) await claimBonus("login");
+    if (ACCT.user.avatar && !(S.claims & 2)) await claimBonus("av");
   }
 
   /* 接口地址：默认同源（本机 server.mjs，或自己那台机器直接发 dist）。
@@ -1345,7 +1357,7 @@
     $("#claimLogin").addEventListener("click", claimLoginBonus);
     $("#claimAv").addEventListener("click", () => {
       if (!(ACCT.token && ACCT.user)) { acctMsg("先登录再换头像"); return; }
-      if (claimRec().rec.av) { acctMsg("头像奖励已经领过了"); return; }
+      if ((S.claims & 2) || claimRec().rec.av) { acctMsg("头像奖励已经领过了"); return; }
       $("#acctAvatarFile").click();
     });
     renderClaims();

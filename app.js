@@ -15,7 +15,7 @@
   const TR = { N: 0, R: 1, SR: 2, SSR: 3, UR: 4 };
   /* 2026-12-05 主人定的：取消概率，整池等概率随机，22 万张卡谁都不特殊 */
   const MAXQ = 100, REGEN_MS = 60000;           // 基础 100 次，每分钟 +1
-  const BONUS = { N: 0, R: 10, SR: 100, SSR: 1000, UR: 10000 };   // 抽到返还次数
+  const BONUS = { N: 0, R: 5, SR: 50, SSR: 1000, UR: 10000 };    // 抽到返还次数（2026-12-05 主人改：R5 / SR50 / SSR1000）
   const FRAG = { N: 0.1, R: 1, SR: 10, SSR: 100, UR: 0 };
   const MERGE_N = 10;                            // 十张一样的卡 → 合成一张高一级
   const KEY = "acgnGacha.v2", OLDKEY = "bgmGacha.v1";
@@ -200,8 +200,8 @@
   let pulling = false;
   function drawBusy(on) {
     pulling = on;
-    const b1 = $("#draw1"), b10 = $("#draw10");
-    if (on) { if (b1) b1.disabled = true; if (b10) b10.disabled = true; }
+    const b1 = $("#draw1"), b10 = $("#draw10"), b100 = $("#draw100");
+    if (on) { if (b1) b1.disabled = true; if (b10) b10.disabled = true; if (b100) b100.disabled = true; }
     else renderStat();
   }
   async function doPull(n) {
@@ -245,7 +245,17 @@
         out.push({ card, isNew, dup: before });
       }
       save();
-      stageStart(out);
+      if (n >= 100) {
+        /* 100 连抽不逐张翻牌：N 卡直接进图鉴，只把 R 以上拿去翻（主人 2026-12-05 定） */
+        const cnt = { N: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
+        out.forEach(r => { cnt[r.card.tier] = (cnt[r.card.tier] || 0) + 1; });
+        const show = out.filter(r => r.card.tier !== "N");
+        toast("100 抽：SSR " + cnt.SSR + " · SR " + cnt.SR + " · R " + cnt.R + " · N " + cnt.N + "（N 不翻牌）");
+        if (show.length) stageStart(show);
+        else { stage.list = show; stage.i = 0; stage.open = false; $("#stage").hidden = true; renderGrid(show); }
+      } else {
+        stageStart(out);
+      }
     } finally {
       drawBusy(false);
     }
@@ -685,6 +695,7 @@
     $("#buy").disabled = S.frags < 100;
     $("#draw1").disabled = S.quota < 1;
     $("#draw10").disabled = S.quota < 10;
+    $("#draw100").disabled = S.quota < 100;
   }
 
   /* ---------- 事件 ---------- */
@@ -692,6 +703,7 @@
 
   $("#draw1").addEventListener("click", () => doPull(1));
   $("#draw10").addEventListener("click", () => doPull(10));
+  $("#draw100").addEventListener("click", () => doPull(100));
   $("#buy").addEventListener("click", () => {
     if (S.frags < 100) return;
     S.frags -= 100; S.quota += 1; save(); renderStat(); toast("碎片 -100，可抽 +1");

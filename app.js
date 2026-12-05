@@ -974,7 +974,6 @@
     try {
       acctMsg("发信中…");
       const j = await api("/api/code", { email: em });
-      $("#codeRow").hidden = false;
       $("#resetBox").hidden = false;
       if (j.dev) {
         $("#acctCode").value = j.code;
@@ -992,7 +991,7 @@
     $("#acctLogin").hidden = on;
     $("#acctReg").hidden = on;
     acctMsg(on
-      ? "两种方式二选一：① 填注册时给的恢复码；② 点「发送验证码」拿邮箱验证码（邮件服务还没开通时，验证码会直接显示在下面）。再填新密码点「重置密码」。"
+      ? "填注册时给的恢复码（忘了可以在资料卡里点「查看 / 重设恢复码」重新拿一个），再填新密码点「重置密码」。"
       : "登录后抽卡由服务器记账，才会上榜。不登录照样能抽，只是不上榜。");
     if (on) { $("#acctCode").value = ""; const r = $("#resetRc"); if (r) r.value = ""; }
     $("#resetPw").value = "";
@@ -1005,7 +1004,7 @@
     const code = ($("#acctCode").value || "").trim();
     const pw = $("#resetPw").value || "";
     if (!em) return acctMsg("先填邮箱");
-    if (!rc && !code) return acctMsg("填恢复码，或点「发送验证码」拿验证码");
+    if (!rc) return acctMsg("填注册时给的恢复码");
     if (pw.length < 6) return acctMsg("新密码至少 6 位");
     try {
       acctMsg("重置中…");

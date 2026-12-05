@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=56">
+<link rel="stylesheet" href="style.css?v=59">
 </head>
 <body>
 
@@ -102,7 +102,7 @@
           <div class="acct-forgot"><button id="acctForgot" class="linkbtn" type="button">忘记密码？</button></div>
           <div class="acct-reset" id="resetBox" hidden>
             <label class="fld"><span>恢复码（注册时给的，没有就留空）</span><input id="resetRc" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" /></label>
-            <div class="fld" id="codeRow">
+            <div class="fld" id="codeRow" hidden>
               <span>邮箱验证码</span>
               <div class="fld-in">
                 <input id="acctCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" />
@@ -253,7 +253,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=56"></script>
+<script src="boot.js?v=59"></script>
 </body>
 </html>
 

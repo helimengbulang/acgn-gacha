@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
 
@@ -55,12 +55,12 @@
       <button id="redeemBtn" class="btn ghost">接收赠卡</button>
     </div>
 
-    <div class="rates">N 80% · R 15% · SR 4.5% · SSR 0.5%　｜　R +1 次 / SR +3 次 / SSR +5 次</div>
+    <div class="rates">纯随机：22 万张全在一个池子里，没有概率　｜　十张同卡 → 合成一张高一阶　｜　回抽：R +1 / SR +3 / SSR +5 / UR +10 次</div>
 
     <div id="result" class="grid results"></div>
 
     <div class="redeem" id="redeemBox" hidden>
-      <p class="hint">把别人给你的赠卡码粘进来，领取后那张卡会进你的图鉴。</p>
+      <p class="hint">赠卡码只能用一次，接过的码会被记下，再贴会被拒。旧版 G1 码已全部作废。</p>
       <textarea id="redeemInput" placeholder="赠卡码"></textarea>
       <div class="row">
         <button id="redeemOk" class="btn">领取</button>
@@ -91,6 +91,7 @@
       <button id="ownedOnly" class="chip on">已收集</button>
       <span class="sep">阶位</span>
       <button class="chip ont" data-tier="all">全部</button>
+      <button class="chip" data-tier="UR">UR</button>
       <button class="chip" data-tier="SSR">SSR</button>
       <button class="chip" data-tier="SR">SR</button>
       <button class="chip" data-tier="R">R</button>
@@ -126,6 +127,6 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=29"></script>
+<script src="boot.js?v=30"></script>
 </body>
 </html>

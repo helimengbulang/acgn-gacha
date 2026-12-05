@@ -11,12 +11,13 @@
 
   /* ---------- 基础常量 ---------- */
   const F = { id: 0, name: 1, cn: 2, tier: 3, pool: 4, poolRank: 5, collects: 6, globalRank: 7, work: 8, date: 9 };
-  const TIERS = ["N", "R", "SR", "SSR"];
-  const TR = { N: 0, R: 1, SR: 2, SSR: 3 };
-  const RATE = [0.80, 0.15, 0.045, 0.005];      // N R SR SSR
+  const TIERS = ["N", "R", "SR", "SSR", "UR"];
+  const TR = { N: 0, R: 1, SR: 2, SSR: 3, UR: 4 };
+  /* 2026-12-05 主人定的：取消概率，整池等概率随机，22 万张卡谁都不特殊 */
   const MAXQ = 100, REGEN_MS = 60000;           // 基础 100 次，每分钟 +1
-  const BONUS = { N: 0, R: 1, SR: 3, SSR: 5 };   // 抽到返还次数
-  const FRAG = { N: 0.1, R: 1, SR: 10, SSR: 100 };
+  const BONUS = { N: 0, R: 1, SR: 3, SSR: 5, UR: 10 };   // 抽到返还次数
+  const FRAG = { N: 0.1, R: 1, SR: 10, SSR: 100, UR: 0 };
+  const MERGE_N = 10;                            // 十张一样的卡 → 合成一张高一级
   const KEY = "acgnGacha.v2", OLDKEY = "bgmGacha.v1";
   const PER = 48;
 
@@ -34,12 +35,18 @@
              work: r[F.work] || "", date: r[F.date] || "" };
   });
   const byId = new Map(cards.map(c => [c.id, c]));
-  const byTier = { N: [], R: [], SR: [], SSR: [] };
+  const byTier = { N: [], R: [], SR: [], SSR: [], UR: [] };
   cards.forEach(c => byTier[c.tier].push(c));
   const TOTAL = cards.length;
 
   /* ---------- 存档 ---------- */
   let S = load();
+
+  /* 阶位顺序（合成升级用）：N → R → SR → SSR → UR */
+  const ORDER = ["N", "R", "SR", "SSR", "UR"];
+  /* 这张卡现在实际是几阶：被合成过就往上跳（UR 之后不再升） */
+  const tierOf = id => { const base = TR[byId.get(id).tier]; return ORDER[Math.min(base + (S.up[id] | 0), ORDER.length - 1)]; };
+  const upOf = id => (S.up[id] | 0);
 
   function load() {
     let s = null;
@@ -59,6 +66,8 @@
     s.owned = s.owned || {};
     s.frags = s.frags || 0;
     s.muted = !!s.muted;
+    s.up = s.up || {};        // 合成升阶：id -> 阶位下标（4 = UR）
+    s.codes = s.codes || {};  // 已用过的赠送码（一次性）
     if (typeof s.quota !== "number") s.quota = MAXQ;
     if (!s.lastTick) s.lastTick = Date.now();
     return s;
@@ -79,7 +88,10 @@
   }
 
   const ownedCount = () => Object.keys(S.owned).length;
-  const copies = id => (S.owned[id] ? S.owned[id].n : 0);
+  /* 持有「张数」按最低阶折算：1 张 UR = 10 张 SSR = … = 10000 张 N */
+  const copies = id => { let n = S.owned[id] ? S.owned[id].n : 0; for (let u = upOf(id); u > 0; u--) n *= MERGE_N; return n; };
+  /* 实际张数（不含折算），弹层里显示「×N」用这个 */
+  const rawCount = id => (S.owned[id] ? S.owned[id].n : 0);
 
   /* ---------- 音效 ---------- */
   let AC = null, muted = S.muted;
@@ -149,18 +161,11 @@
   }
   function fmtDate(d) { return d && d.length >= 10 ? d.slice(0, 10) : "登场日未知"; }
 
-  /* ---------- 抽卡 ---------- */
-  function pickTier(minIdx) {
-    let r = Math.random(), acc = 0, idx = 0;
-    for (let i = 0; i < RATE.length; i++) { acc += RATE[i]; if (r <= acc) { idx = i; break; } idx = i; }
-    if (idx < minIdx) idx = minIdx;
-    return TIERS[idx];
-  }
-  function rollOne(minIdx) {
-    const tier = pickTier(minIdx || 0);
-    const pool = byTier[tier];
-    const card = pool[Math.floor(Math.random() * pool.length)];
-    return card;
+  /* ---------- 抽卡 ----------
+     2026-12-05 主人要求：取消概率，纯随机。
+     22 万张卡一起放进池子，每张等概率（N 多是因为 N 本来就多，不是加权）。 */
+  function rollOne() {
+    return cards[Math.floor(Math.random() * TOTAL)];
   }
 
   function doPull(n) {
@@ -171,13 +176,13 @@
     S.pulls += n;
     const out = [];
     for (let i = 0; i < n; i++) {
-      const minIdx = (n === 10 && i === 9) ? 1 : 0;   // 十连末位保底 R
-      const card = rollOne(minIdx);
-      const before = copies(card.id);
-      if (!S.owned[card.id]) S.owned[card.id] = { n: 1, t: Date.now() };
+      const card = rollOne();
+      const isNew = !S.owned[card.id];
+      const before = isNew ? 0 : rawCount(card.id);
+      if (isNew) S.owned[card.id] = { n: 1, t: Date.now() };
       else S.owned[card.id].n++;
       S.quota += BONUS[card.tier] || 0;               // 阶位返还次数
-      out.push({ card, isNew: before === 0, dup: before });
+      out.push({ card, isNew, dup: before });
     }
     save();
     stageStart(out);
@@ -273,10 +278,11 @@
 
   function cardEl(card, opts) {
     opts = opts || {};
+    const shownTier = opts.tier || tierOf(card.id);   // 合成升阶后按新阶位显示
     const el = document.createElement("div");
-    el.className = "card t-" + card.tier;
+    el.className = "card t-" + shownTier;
     const img = document.createElement("img");
-    setArt(img, card.id, "medium", () => el.classList.add("noart"), opts.thumb || 180, card.tier);
+    setArt(img, card.id, "medium", () => el.classList.add("noart"), opts.thumb || 180, shownTier);
     if (img.complete && img.naturalWidth) img.classList.add("ok");
     img.loading = opts.eager ? "eager" : "lazy"; img.alt = card.name;
     const media = document.createElement("div");
@@ -288,7 +294,7 @@
     media.appendChild(sil);
 
     const tier = document.createElement("div");
-    tier.className = "tier"; tier.textContent = card.tier;
+    tier.className = "tier"; tier.textContent = shownTier;
     media.appendChild(tier);
     if (opts.isNew) {
       const nt = document.createElement("div"); nt.className = "newtag"; nt.textContent = "NEW";
@@ -459,7 +465,7 @@
     } else {
       arr = cards;
     }
-    if (filt.tier !== "all") arr = arr.filter(c => c.tier === filt.tier);
+    if (filt.tier !== "all") arr = arr.filter(c => tierOf(c.id) === filt.tier);
     if (filt.pool !== "all") arr = arr.filter(c => c.pool === filt.pool);
     const q = filt.q.trim().toLowerCase();
     if (q) {
@@ -472,7 +478,7 @@
     const owned = S.owned;
     const got = c => (owned[c.id] ? owned[c.id].t : 0);
     const cmp = {
-      tier: (a, b) => TR[a.tier] - TR[b.tier] || a.collects - b.collects || a.id - b.id,
+      tier: (a, b) => TR[tierOf(a.id)] - TR[tierOf(b.id)] || a.collects - b.collects || a.id - b.id,
       date: (a, b) => String(a.date).localeCompare(String(b.date)) || a.id - b.id,
       got: (a, b) => got(a) - got(b) || a.id - b.id,
       count: (a, b) => copies(a.id) - copies(b.id) || (got(b) - got(a)) || a.id - b.id,
@@ -506,18 +512,24 @@
 
   /* ---------- 弹层 ---------- */
   function openModal(card) {
-    const n = copies(card.id);
+    const up = upOf(card.id);
+    const n = rawCount(card.id);              // 当前阶位上的张数
+    const shown = tierOf(card.id);
+    const nextT = up + TR[card.tier] < ORDER.length - 1 ? ORDER[TR[card.tier] + up + 1] : null;
+    const canMerge = n >= MERGE_N && shown !== "UR";
     const box = $("#modalbox");
     box.innerHTML =
       '<div class="media"><img data-art="' + card.id + '" alt=""></div>' +
-      '<h3 class="t-' + card.tier + '"><span style="color:var(--t2)">' + esc(card.cn || card.name) + "</span></h3>" +
+      '<h3 class="t-' + shown + '"><span style="color:var(--t2)">' + esc(card.cn || card.name) + "</span></h3>" +
       '<div class="mrow">' + esc(card.name) + (card.cn ? "" : "") + "<br>" +
       esc(card.work || "—") + "　" + fmtDate(card.date) + "<br>" +
       "收藏 " + card.collects + "　·　全站第 " + card.globalRank + " 名" +
-      (n ? "　·　持有 ×" + n : "　·　未持有") + "</div>" +
+      (n ? "　·　持有 ×" + n : "　·　未持有") +
+      (up ? "　·　已升 " + up + " 阶" : "") + "</div>" +
       '<div class="row">' +
-      (n > 1 ? '<button class="btn small" id="mFrag">分解 1 张（+' + FRAG[card.tier] + ' 碎片）</button>' : "") +
-      (n > 1 ? '<button class="btn small" id="mGift">赠送给别人</button>' : "") +
+      (canMerge ? '<button class="btn small" id="mMerge">合成 1 张 ' + nextT + "（消耗 " + MERGE_N + " 张 " + shown + "）</button>" : "") +
+      (!up && n > 1 ? '<button class="btn small" id="mFrag">分解 1 张（+' + FRAG[card.tier] + ' 碎片）</button>' : "") +
+      (!up && n > 1 ? '<button class="btn small" id="mGift">赠送给别人</button>' : "") +
       '<button class="btn ghost small" id="mClose">关闭</button></div>' +
       '<div id="mGiftBox"></div>';
     $("#modal").hidden = false;
@@ -528,6 +540,15 @@
 
     const close = () => { $("#modal").hidden = true; };
     box.querySelector("#mClose").addEventListener("click", close);
+
+    const mb = box.querySelector("#mMerge");
+    if (mb) mb.addEventListener("click", () => {
+      S.owned[card.id].n -= MERGE_N;
+      S.up[card.id] = up + 1;
+      save(); renderStat(); renderDex(); close();
+      toast("合成成功 → " + ORDER[TR[card.tier] + up + 1] + " 阶「" + (card.cn || card.name) + "」");
+    });
+
     const fb = box.querySelector("#mFrag");
     if (fb) fb.addEventListener("click", () => {
       S.owned[card.id].n--; S.frags += FRAG[card.tier];
@@ -537,13 +558,15 @@
     });
     const gb = box.querySelector("#mGift");
     if (gb) gb.addEventListener("click", () => {
-      const code = btoa("G1:" + card.id + ":" + Date.now()).replace(/=+$/, "");
+      /* 一次性赠卡码：G2 + 卡 id + 随机串；服务器没有，靠接收方本地记「用过」拦第二次 */
+      const nonce = Math.random().toString(36).slice(2, 10);
+      const code = btoa("G2:" + card.id + ":" + nonce).replace(/=+$/, "");
       S.owned[card.id].n--;
       if (S.owned[card.id].n <= 0) delete S.owned[card.id];
       save(); renderStat(); renderDex();
       const holder = box.querySelector("#mGiftBox");
       holder.innerHTML =
-        '<p class="hint" style="margin:12px 0 6px">把这段码发给对方，他粘贴到「接收赠卡」就能收到。你这边的 1 张已扣除。</p>' +
+        '<p class="hint" style="margin:12px 0 6px">一次性赠卡码：只能被接收一次。发出去之后你这边的 1 张已扣除，旧版 G1 码全部作废。</p>' +
         '<textarea readonly>' + code + "</textarea>";
       const ta = holder.querySelector("textarea");
       ta.select();
@@ -554,17 +577,20 @@
 
   /* ---------- 接收赠卡 ---------- */
   function redeem(code) {
-    code = (code || "").trim();
+    code = (code || "").trim().replace(/\s+/g, "");
     if (!code) return;
+    if (/^G1/i.test(code)) { toast("旧版赠卡码已全部作废"); return; }
     let raw = "";
-    try { raw = atob(code.replace(/\s+/g, "") + "==".slice(0, (4 - code.length % 4) % 4)); } catch (e) { toast("赠卡码无效"); return; }
-    const m = /^G1:(\d+):/.exec(raw);
-    if (!m) { toast("赠卡码无效"); return; }
+    try { raw = atob(code + "==".slice(0, (4 - code.length % 4) % 4)); } catch (e) { toast("赠卡码无效"); return; }
+    const m = /^G2:(\d+):([a-z0-9]+)$/i.exec(raw);
+    if (!m) { toast("赠卡码无效（旧版 G1 码已作废）"); return; }
     const id = +m[1];
+    if (S.codes[code]) { toast("这个赠卡码已经用过了"); return; }
     const card = byId.get(id);
     if (!card) { toast("这张卡不在卡池里"); return; }
     if (!S.owned[id]) S.owned[id] = { n: 1, t: Date.now() };
     else S.owned[id].n++;
+    S.codes[code] = Date.now();
     save(); renderStat(); renderDex();
     toast("收到「" + (card.cn || card.name) + "」×1");
   }

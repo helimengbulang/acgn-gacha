@@ -1289,8 +1289,11 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   var wrap = document.getElementById("notiWrap");
   if (!wrap) return;
   var ok = document.getElementById("notiOk"), cp = document.getElementById("notiCopy"), tip = document.getElementById("notiTip");
-  function show() { if (!wrap.hidden) return; wrap.hidden = false; requestAnimationFrame(function () { wrap.classList.add("on"); }); }
-  function close() { wrap.classList.remove("on"); setTimeout(function () { wrap.hidden = true; }, 240); }
+  var NKEY = "acgnGacha.noti.v1";
+  function seen() { try { return localStorage.getItem(NKEY) === "1"; } catch (e) { return false; } }
+  function mark() { try { localStorage.setItem(NKEY, "1"); } catch (e) {} }
+  function show() { if (seen()) return; if (!wrap.hidden) return; wrap.hidden = false; requestAnimationFrame(function () { wrap.classList.add("on"); }); }
+  function close() { mark(); wrap.classList.remove("on"); setTimeout(function () { wrap.hidden = true; }, 240); }
   ok.addEventListener("click", close);
   wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !wrap.hidden) close(); });

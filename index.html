@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=113">
+<link rel="stylesheet" href="style.css?v=114">
 </head>
 <body>
 
@@ -272,7 +272,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=113"></script>
+<script src="boot.js?v=114"></script>
 <a id="rulesLink" href="rules.html" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;border:1px solid #d9c48a;background:#fffdf7;color:#8a6d16;font:600 13.5px/1 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(120,95,20,.16)">📖 规则 · 卡牌</a>
 <!-- patch131: 进页面公告 -->
 <style>
@@ -311,8 +311,11 @@
   var wrap = document.getElementById("notiWrap");
   if (!wrap) return;
   var ok = document.getElementById("notiOk"), cp = document.getElementById("notiCopy"), tip = document.getElementById("notiTip");
-  function show() { if (!wrap.hidden) return; wrap.hidden = false; requestAnimationFrame(function () { wrap.classList.add("on"); }); }
-  function close() { wrap.classList.remove("on"); setTimeout(function () { wrap.hidden = true; }, 240); }
+  var NKEY = "acgnGacha.noti.v1";
+  function seen() { try { return localStorage.getItem(NKEY) === "1"; } catch (e) { return false; } }
+  function mark() { try { localStorage.setItem(NKEY, "1"); } catch (e) {} }
+  function show() { if (seen()) return; if (!wrap.hidden) return; wrap.hidden = false; requestAnimationFrame(function () { wrap.classList.add("on"); }); }
+  function close() { mark(); wrap.classList.remove("on"); setTimeout(function () { wrap.hidden = true; }, 240); }
   ok.addEventListener("click", close);
   wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !wrap.hidden) close(); });

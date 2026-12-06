@@ -632,7 +632,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 
   /* ---------- 房间 ---------- */
   function openRoom(code){
-    R.code = code; R.ver = -1; R.st = null;
+    R.code = code; R.ver = -1; R.st = null; R.blueName = ""; R.redName = ""; /* patch117 */
     history.replaceState(null,"", "?room="+encodeURIComponent(code));
     show("gameView");
     $("#gCode").textContent = code;
@@ -645,7 +645,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       if (r.status!==200){ R._p = setTimeout(poll, 1500); return; }
       var j = r.j;
       R.status = j.status || "";
-      R.mySide = j.mySide || "";
+      R.mySide = j.mySide || ""; R.blueName = j.blueName || ""; R.redName = j.redName || ""; /* patch117 */
       if (j.st && j.st.ver !== R.ver){ R.ver = j.st.ver; R.st = j.st; render(); }
       else if (!R.st && j.st) { R.st = j.st; render(); }
       R._p = setTimeout(poll, 1200);
@@ -943,8 +943,8 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     $("#stamB").classList.toggle("on", st.turn === "blue" && !st.over);
     $("#stamR").classList.toggle("on", st.turn === "red" && !st.over);
     $("#mySide").textContent = R.mySide==="blue" ? "蓝方" : (R.mySide==="red" ? "红方" : "旁观");
-    $("#nBlue").textContent = st.blueName || "蓝方";
-    $("#nRed").textContent = st.redName || "红方";
+    $("#nBlue").textContent = nmOf("blue");
+    $("#nRed").textContent = nmOf("red");
     var cb = (st.crystals||[]).filter(function(c){ return c.side==="blue"; })[0];
     var cr = (st.crystals||[]).filter(function(c){ return c.side==="red"; })[0];
     $("#cBlue").textContent = cb ? cb.hp+"/"+cb.max : "-";
@@ -960,7 +960,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var ph = st.phase || (st.sides ? "play" : "ready");
     if (PHASE.phase === "ready" && ph === "play" && !PHASE.over){
       sndStart();
-      bigPop("游戏已开始", '<div class="bphint">' + esc(st.blueName || "蓝方") + ' vs ' + esc(st.redName || "红方") + ' · 每次行动 20 秒</div>', "", null);
+      bigPop("游戏已开始", '<div class="bphint">' + esc(nmOf("blue")) + ' vs ' + esc(nmOf("red")) + ' · 每次行动 20 秒</div>', "", null);
     }
     if (!PHASE.over && st.over && st.winner){
       var last = st.lastHit || null;
@@ -999,6 +999,11 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     }).join("");
     box.scrollTop = box.scrollHeight;
   }
+  function nmOf(side){ /* patch117: 名字在 view 顶层，不在 st 里 */
+    var v = (side === "blue") ? (R.blueName || "") : (R.redName || "");
+    if (!v && R.st) v = (side === "blue" ? (R.st.blueName || "") : (R.st.redName || ""));
+    return v || (side === "blue" ? "蓝方" : "红方");
+  }
   function renderPhase(st){
     var ph = st.phase || (st.sides ? "play" : "ready");
     var rdy = st.ready || {};
@@ -1020,7 +1025,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var wl = $("#whoLine");
     if (wl){
       var mkChip = function(side, label){
-        var nm = side === "blue" ? (st.blueName || "蓝方") : (st.redName || "红方");
+        var nm = nmOf(side);
         var cls = "w" + (rdy[side] ? " on" : "") + (R.mySide === side ? " me" : "");
         var who = [];
         if (st.host === side) who.push("房主");

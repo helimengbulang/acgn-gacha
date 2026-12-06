@@ -674,3 +674,29 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 .auct-rules { display: grid; gap: 3px; margin: 2px 0 12px; padding: 10px 13px; border-radius: 12px; background: #fdfaf2; border: 1px dashed #e8dcc2; font-size: 12.5px; line-height: 1.62; color: #7c7466; }
 .auct-rules .auct-rule b { color: #b3832a; font-weight: 600; margin-right: 7px; letter-spacing: .5px; }
 @media (max-width: 720px) { .auct-rules { font-size: 11.5px; line-height: 1.55; padding: 9px 10px; } }
+
+/* ===== patch145：市场聊天 ===== */
+.chat-card { padding-top: 14px; }
+.chat-head { display: flex; align-items: baseline; gap: 10px; padding: 0 2px 8px; }
+.chat-title { font-size: 15px; font-weight: 700; color: #4a4234; letter-spacing: .5px; }
+.chat-list {
+  list-style: none; margin: 0; padding: 4px 2px;
+  max-height: 190px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 5px;
+  border-top: 1px dashed #e8dcc2; border-bottom: 1px dashed #e8dcc2;
+}
+.chat-row { display: flex; align-items: baseline; gap: 7px; font-size: 13px; line-height: 1.55; }
+.chat-nm { flex: 0 0 auto; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b3832a; font-weight: 600; }
+.chat-tx { flex: 1 1 auto; color: #4a4234; word-break: break-word; }
+.chat-ts { flex: 0 0 auto; color: #a8a091; font-size: 11px; font-variant-numeric: tabular-nums; }
+.chat-empty { padding: 10px 2px; text-align: center; }
+.chat-send { display: flex; gap: 8px; padding: 10px 2px 2px; }
+.chat-in {
+  flex: 1 1 auto; height: 36px; padding: 0 11px; border-radius: 10px;
+  border: 1px solid #e3d8bf; background: #fffdf7; color: #4a4234; font-size: 13px;
+}
+.chat-in:focus { outline: none; border-color: #d9b25a; box-shadow: 0 0 0 3px rgba(217,178,90,.16); }
+@media (max-width: 720px) {
+  .chat-list { max-height: 150px; }
+  .chat-nm { max-width: 88px; }
+}

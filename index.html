@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=123">
+<link rel="stylesheet" href="style.css?v=124">
 </head>
 <body>
 
@@ -271,6 +271,19 @@
         </div>
       </div>
     </div>
+    <!-- 市场聊天（patch145：股市和挂卖之间的公共聊天） -->
+    <div class="mkt-card chat-card" id="chatCard">
+      <div class="chat-head">
+        <span class="chat-title">市场聊天</span>
+        <span class="hint" id="chatHint">大家都能看见</span>
+      </div>
+      <ol class="chat-list" id="chatList"></ol>
+      <div class="chat-empty hint" id="chatEmpty">还没有人说话，来第一句</div>
+      <div class="chat-send">
+        <input id="chatText" class="chat-in" type="text" maxlength="200" autocomplete="off" placeholder="说点什么…（回车发送）">
+        <button id="chatSend" class="btn ghost" type="button">发送</button>
+      </div>
+    </div>
     <!-- 挂卖（patch141：卡牌拍卖，挂上即由市场托管） -->
     <div class="mkt-card auct-card" id="auctCard">
       <div class="mkt-head">
@@ -336,7 +349,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=123"></script>
+<script src="boot.js?v=124"></script>
 <a id="rulesLink" href="rules.html" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;border:1px solid #d9c48a;background:#fffdf7;color:#8a6d16;font:600 13.5px/1 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(120,95,20,.16)">📖 规则 · 卡牌</a>
 <!-- patch131: 进页面公告 -->
 <style>

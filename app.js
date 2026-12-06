@@ -1016,11 +1016,12 @@
       MKT.timer = setInterval(() => {
         mktPaintHead();
         MKT.tick += 1;
-        if (MKT.tick % 15 === 0) { mktLoad(true); aucLoad(true); }
+        if (MKT.tick % 15 === 0) { mktLoad(true); aucLoad(true); chatLoad(true); /* patch145 */ }
       }, 1000);
     }
     mktLoad(true);
     aucLoad(true);
+    chatLoad(true); /* patch145 */
   }
   async function mktTrade(side) {
     if (!needLogin(side === "buy" ? "买入抽数" : "卖出抽数")) return;
@@ -1241,6 +1242,68 @@
       AUCT.busy = false;
     }
   }
+  /* ===== patch145：市场聊天 ===== */
+  const CHAT = { list: [], sig: "", busy: false };
+  function chatTime(ts) {
+    const d = new Date(Number(ts) || 0);
+    if (!Number(ts)) return "";
+    const p = n => (n < 10 ? "0" : "") + n;
+    const now = new Date();
+    const same = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    return (same ? "" : (p(d.getMonth() + 1) + "-" + p(d.getDate()) + " ")) + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function chatRender() {
+    const box = $("#chatList"), empty = $("#chatEmpty"), hint = $("#chatHint");
+    if (!box) return;
+    const list = CHAT.list || [];
+    box.innerHTML = list.map(function (m) {
+      const nm = String(m.name || ("玩家" + m.uid));
+      const tx = String(m.text || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return '<li class="chat-row"><span class="chat-nm">' + nm.replace(/</g, "&lt;") + '</span>' +
+        '<span class="chat-tx">' + tx + '</span><span class="chat-ts">' + chatTime(m.ts) + '</span></li>';
+    }).join("");
+    if (empty) empty.style.display = list.length ? "none" : "";
+    if (hint) hint.textContent = list.length ? ("共 " + list.length + " 条") : "大家都能看见";
+    box.scrollTop = box.scrollHeight;
+  }
+  async function chatLoad(quiet) {
+    try {
+      const j = await api("/api/chat", null, 15000);
+      const list = Array.isArray(j && j.list) ? j.list : [];
+      const sig = list.map(m => m.id).join(",");
+      if (sig === CHAT.sig) return;
+      CHAT.sig = sig;
+      CHAT.list = list;
+      chatRender();
+    } catch (e) {
+      if (!quiet) toast("聊天加载失败：" + errText(e));
+    }
+  }
+  async function chatSend() {
+    if (!needLogin("说话")) return;
+    if (CHAT.busy) return;
+    const inp = $("#chatText"), btn = $("#chatSend");
+    const text = String((inp && inp.value) || "").trim();
+    if (!text) { toast("说点什么再发"); if (inp) inp.focus(); return; }
+    CHAT.busy = true;
+    if (btn) btn.disabled = true;
+    try {
+      await api("/api/chat", { text: text }, 20000);
+      if (inp) inp.value = "";
+      CHAT.sig = "";
+      await chatLoad(true);
+    } catch (e) {
+      toast("没发出去：" + errText(e));
+    } finally {
+      CHAT.busy = false;
+      if (btn) btn.disabled = false;
+    }
+  }
+  if ($("#chatSend")) $("#chatSend").addEventListener("click", chatSend);
+  if ($("#chatText")) $("#chatText").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); chatSend(); }
+  });
+
   if ($("#auctSell")) $("#auctSell").addEventListener("click", aucSell);
   if ($("#auctCsel")) $("#auctCsel").addEventListener("focus", aucFillSelect);
   if ($("#auctCq")) $("#auctCq").addEventListener("input", function (e) { AUCT.cq = e.target.value; aucFillSelect(); });

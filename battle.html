@@ -352,13 +352,13 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 
   /* ---------- 账号 ---------- */
   function loadAcct(){
-    var keys = ["acgnBattle.acct","acgnGacha.acct","acgnGacha.acct2","acgn.gacha.acct","acgnAcct"];
+    var keys = ["acgnGacha.acct","acgnBattle.acct","acgnGacha.acct2","acgn.gacha.acct","acgnAcct"];
     for (var i=0;i<keys.length;i++){
       try{
         var raw = localStorage.getItem(keys[i]); if(!raw) continue;
         var o = JSON.parse(raw);
         var tk = (o && (o.token||o.tk||o.t)) || "";
-        if (/^[a-f0-9]{48}$/i.test(String(tk))) { ACCT.token=String(tk).toLowerCase(); ACCT.user=(o.user||o.u||null); return true; }
+        if (/^[a-f0-9]{48}$/i.test(String(tk))) { ACCT.token=String(tk).toLowerCase(); ACCT.user=(o.user||o.u||null); try{ if(keys[i]!=="acgnBattle.acct") localStorage.setItem("acgnBattle.acct", raw); }catch(e){} return true; }
       }catch(e){}
     }
     return false;
@@ -366,6 +366,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   function saveAcct(token,user){
     ACCT.token=token; ACCT.user=user||null;
     try{ localStorage.setItem("acgnBattle.acct", JSON.stringify({token:token,user:user||null})); }catch(e){}
+    try{ var old=null; try{ old=JSON.parse(localStorage.getItem("acgnGacha.acct")||"null"); }catch(e2){} var nx=(old&&typeof old==="object")?old:{}; nx.token=token; if(user) nx.user=user; localStorage.setItem("acgnGacha.acct", JSON.stringify(nx)); }catch(e){}
   }
   function headers(){
     var h = { "Content-Type":"application/json" };

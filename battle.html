@@ -768,7 +768,8 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 
   function renderHand(){
     var box = $("#hand"); box.innerHTML = "";
-    var hand = (R.st && R.mySide && R.st.sides[R.mySide] && R.st.sides[R.mySide].hand) || [];
+    var sd = (R.st && R.st.sides) || {}; /* patch116 */
+    var hand = (R.mySide && sd[R.mySide] && sd[R.mySide].hand) || [];
     if (!hand.length){ box.innerHTML = '<div class="hint">手牌空了（都在场上或已阵亡回手）</div>'; }
     hand.forEach(function(cid){
       var def = DECK.byId[cid] || CARDS[cid] || {name:cid,type:"?",dmg:0,spd:0,range:0,hp:0};
@@ -950,9 +951,12 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     $("#cRed").textContent = cr ? cr.hp+"/"+cr.max : "-";
     $("#gStatus").textContent = st.over ? ("结束 · "+(st.winner==="blue"?"蓝方赢":(st.winner==="red"?"红方赢":"平"))) :
       (R.status==="wait" ? "等对手加入" : (myTurn() ? "该你走" : "等对方走"));
-    renderGrid(); renderHand(); renderLog(); updateOps();
-    afterRender(_prev);
-    renderPhase(st); renderChat();
+    renderPhase(st); renderChat();          /* patch116: 先渲染对局栏/阶段/聊天 */
+    try { renderGrid(); } catch (e) {}
+    try { renderHand(); } catch (e) {}
+    try { renderLog(); } catch (e) {}
+    try { updateOps(); } catch (e) {}
+    try { afterRender(_prev); } catch (e) {}
     var ph = st.phase || (st.sides ? "play" : "ready");
     if (PHASE.phase === "ready" && ph === "play" && !PHASE.over){
       sndStart();

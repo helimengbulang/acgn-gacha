@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=110">
+<link rel="stylesheet" href="style.css?v=111">
 </head>
 <body>
 
@@ -272,8 +272,67 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=110"></script>
+<script src="boot.js?v=111"></script>
 <a id="rulesLink" href="rules.html" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;border:1px solid #d9c48a;background:#fffdf7;color:#8a6d16;font:600 13.5px/1 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(120,95,20,.16)">📖 规则 · 卡牌</a>
+<!-- patch131: 进页面公告 -->
+<style>
+.noti-wrap{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:rgba(40,34,24,.42);opacity:0;transition:opacity .22s ease}
+.noti-wrap.on{opacity:1}
+.noti-wrap[hidden]{display:none}
+.noti-box{position:relative;width:min(420px,92vw);background:#fbf7ec;color:#3b3529;border:2px solid #d9c49b;border-radius:16px;
+  box-shadow:0 18px 48px rgba(60,45,20,.28);padding:22px 22px 18px;font-size:14px;line-height:1.75;
+  transform:translateY(10px) scale(.98);transition:transform .22s ease}
+.noti-wrap.on .noti-box{transform:none}
+.noti-ttl{font:800 17px/1.3 "Songti SC",serif;letter-spacing:.04em;color:#8a6b2f;margin-bottom:10px}
+.noti-ttl:before{content:"📣 ";font-weight:400}
+.noti-body b{color:#b23b2e;font-weight:800;letter-spacing:.03em}
+.noti-tip{margin-top:10px;font-size:12px;color:#8a8374}
+.noti-row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.noti-btn{font:inherit;font-size:13px;padding:7px 16px;border-radius:10px;cursor:pointer;border:1px solid #d9c49b;
+  background:#fff;color:#6b6250;transition:.15s}
+.noti-btn:hover{background:#f4ecd9}
+.noti-btn.pri{background:#c8a05a;border-color:#c8a05a;color:#fff;font-weight:700}
+.noti-btn.pri:hover{background:#b8914c}
+</style>
+<div class="noti-wrap" id="notiWrap" hidden>
+  <div class="noti-box" role="dialog" aria-label="公告">
+    <div class="noti-ttl">欢迎来玩</div>
+    <div class="noti-body">欢迎进群 <b>1106789398</b> 一起玩，<br>有 bug 或者好建议，直接在群里找群主说。</div>
+    <div class="noti-tip" id="notiTip">群号 1106789398</div>
+    <div class="noti-row">
+      <button class="noti-btn" id="notiCopy" type="button">复制群号</button>
+      <button class="noti-btn pri" id="notiOk" type="button">知道了</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var wrap = document.getElementById("notiWrap");
+  if (!wrap) return;
+  var ok = document.getElementById("notiOk"), cp = document.getElementById("notiCopy"), tip = document.getElementById("notiTip");
+  function show() { if (!wrap.hidden) return; wrap.hidden = false; requestAnimationFrame(function () { wrap.classList.add("on"); }); }
+  function close() { wrap.classList.remove("on"); setTimeout(function () { wrap.hidden = true; }, 240); }
+  ok.addEventListener("click", close);
+  wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !wrap.hidden) close(); });
+  if (cp) cp.addEventListener("click", function () {
+    var num = "1106789398";
+    var done = function () { if (tip) { tip.textContent = "已复制 ✔ 打开 QQ 搜索 1106789398"; } };
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(num).then(done, done); }
+    else { try { var t = document.createElement("textarea"); t.value = num; document.body.appendChild(t); t.select(); document.execCommand("copy"); document.body.removeChild(t); done(); } catch (e) { done(); } }
+  });
+  var ld = document.getElementById("loading");
+  if (!ld) { setTimeout(show, 600); return; }
+  var iv = setInterval(function () {
+    var st = getComputedStyle(ld);
+    if (ld.hidden || ld.classList.contains("gone") || st.display === "none" || st.visibility === "hidden") {
+      clearInterval(iv); setTimeout(show, 400);
+    }
+  }, 350);
+  setTimeout(function () { clearInterval(iv); show(); }, 25000);
+})();
+</script>
 </body>
 </html>
 

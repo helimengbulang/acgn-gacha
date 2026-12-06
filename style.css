@@ -593,3 +593,30 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 /* patch139：.tab 的 display 会盖掉 hidden，补一条兜底；榜单内容只在榜单页出现 */
 .tabs .tab[hidden] { display: none !important; }
 #view-board:not(.on) { display: none; }
+
+/* ===== patch141 挂卖 / 拍卖 ===== */
+.auct-card { margin-top: 16px; }
+.auct-title { font-size: 22px; font-weight: 700; color: #4a4136; letter-spacing: .04em; }
+.auct-sell { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 4px 14px; }
+.auct-sel { flex: 1 1 260px; min-width: 200px; height: 38px; border-radius: 12px; border: 1px solid rgba(160,140,100,.35);
+  background: #fffdf7; color: #4a4136; padding: 0 10px; font-size: 14px; }
+.auct-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.auct-item { border: 1px solid rgba(180,160,120,.28); border-radius: 14px; padding: 10px 12px; background: #fffdf7; }
+.auct-item.mine { background: #fdf6e6; }
+.auct-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.auct-line + .auct-line { margin-top: 6px; }
+.auct-tier { display: inline-block; padding: 1px 8px; border-radius: 8px; font-size: 12px;
+  background: #efe7d5; color: #7a6a4c; }
+.auct-tier.tSR { background: #e3e9ff; color: #3f5599; }
+.auct-tier.tSSR { background: #f2e3ff; color: #7040a8; }
+.auct-tier.tUR { background: #ffe7c2; color: #a46514; }
+.auct-nm { font-size: 15px; font-weight: 600; color: #3f382f; }
+.auct-seller { font-size: 12px; color: #9a8f7d; }
+.auct-sub { font-size: 13px; color: #7d7160; }
+.auct-act { gap: 8px; }
+.auct-act .mkt-num { width: 96px; }
+.auct-empty { padding: 10px 2px 4px; }
+@media (max-width: 720px) {
+  .auct-title { font-size: 18px; }
+  .auct-sel { flex-basis: 100%; }
+}

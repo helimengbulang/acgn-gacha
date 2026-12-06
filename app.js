@@ -1016,10 +1016,11 @@
       MKT.timer = setInterval(() => {
         mktPaintHead();
         MKT.tick += 1;
-        if (MKT.tick % 15 === 0) mktLoad(true);
+        if (MKT.tick % 15 === 0) { mktLoad(true); aucLoad(true); }
       }, 1000);
     }
     mktLoad(true);
+    aucLoad(true);
   }
   async function mktTrade(side) {
     if (!needLogin(side === "buy" ? "买入抽数" : "卖出抽数")) return;
@@ -1048,6 +1049,139 @@
   if ($("#mktSell")) $("#mktSell").addEventListener("click", () => mktTrade("sell"));
   if ($("#mktBuyN")) $("#mktBuyN").addEventListener("input", mktPaintTips);
   if ($("#mktSellN")) $("#mktSellN").addEventListener("input", mktPaintTips);
+  /* ---------- patch141 挂卖 / 拍卖 ---------- */
+  const AUCT = { list: [], hist: [], phase: null, me: 0, busy: false };
+  const aucTierIdx = { N: 0, R: 1, SR: 2, SSR: 3, UR: 4 };
+  const aucName = id => { const c = byId.get(id); return c ? c.name : ("#" + id); };
+  const aucPad = v => (v < 10 ? "0" + v : "" + v);
+
+  function aucFmtEnd(t) { const d = new Date(Number(t) || 0); return aucPad(d.getHours()) + ":" + aucPad(d.getMinutes()); }
+  function aucLeft(t) {
+    const ms = Math.max(0, (Number(t) || 0) - Date.now());
+    const hh = Math.floor(ms / 3600000), mm = Math.floor((ms % 3600000) / 60000);
+    return hh > 0 ? hh + " 小时 " + mm + " 分" : mm + " 分";
+  }
+  /* 我手上的卡，摊平成「卡 + 阶 + 张数」，高阶在前 */
+  function aucOwnList() {
+    const out = [], own = ownedSrc() || {};
+    Object.keys(own).forEach(id => {
+      const o = own[id]; if (!o) return;
+      const c = o.c ? o.c.slice() : [o.n || 0, 0, 0, 0, 0];
+      c.forEach((k, ti) => { if (k > 0) out.push({ id: Number(id), tier: ORDER[ti], n: k }); });
+    });
+    out.sort((x, y) => (aucTierIdx[y.tier] - aucTierIdx[x.tier]) || (x.id - y.id));
+    return out;
+  }
+  function aucFillSelect() {
+    const sel = $("#auctCsel"); if (!sel) return;
+    const opts = aucOwnList(), keep = sel.value;
+    sel.innerHTML = opts.length
+      ? opts.map(o => '<option value="' + o.id + '|' + o.tier + '">' + o.tier + " · " + aucName(o.id) + "（有 " + o.n + " 张）</option>").join("")
+      : '<option value="">（卡库里还没有卡）</option>';
+    if (keep && opts.some(o => (o.id + "|" + o.tier) === keep)) sel.value = keep;
+  }
+  function aucPaintHead() {
+    const ph = AUCT.phase;
+    if ($("#auctPhase")) $("#auctPhase").textContent = ph ? (ph.canSell ? "挂单中 · 21:00–14:00" : "今天已停止挂单") : "";
+    if ($("#auctHint")) $("#auctHint").textContent = ph ? ("出价截止 " + aucFmtEnd(ph.bidEnd)) : "";
+    const bs = $("#auctSell"); if (bs) bs.disabled = !ph || !ph.canSell || AUCT.busy;
+  }
+  function aucRender() {
+    const ol = $("#auctList"); if (!ol) return;
+    const L = AUCT.list || [];
+    if ($("#auctEmpty")) $("#auctEmpty").style.display = L.length ? "none" : "";
+    ol.innerHTML = L.map(a => {
+      const seller = Number(a.seller) === AUCT.me;
+      const cur = Number(a.cur) || 0, step = Number(a.step) || 0;
+      const act = seller
+        ? '<button class="btn ghost" type="button" disabled>我的挂单</button>'
+        : '<input class="mkt-num auc-bid-n" type="number" min="' + step + '" step="1" value="' + step + '" data-id="' + a.id + '">' +
+          '<button class="btn auc-bid" type="button" data-id="' + a.id + '">出价</button>';
+      return '<li class="auct-item' + (seller ? " mine" : "") + '">' +
+        '<div class="auct-line">' +
+          '<b class="auct-tier t' + a.tier + '">' + a.tier + '</b>' +
+          '<span class="auct-nm">' + aucName(a.card) + '</span>' +
+          '<span class="auct-seller">' + (seller ? "我" : (a.sname || "玩家")) + " 挂</span>" +
+        '</div>' +
+        '<div class="auct-line auct-sub">' +
+          "<span>底价 " + a.min + " 碎片</span>" +
+          "<span>" + (cur > 0 ? "当前 " + cur + " 碎片" : "还没人出价") + "</span>" +
+          "<span>截止 " + aucFmtEnd(a.end) + "（剩 " + aucLeft(a.end) + "）" + (a.ext ? " · 已加时" : "") + "</span>" +
+        '</div>' +
+        '<div class="auct-line auct-act">' + act +
+          '<span class="hint">' + (cur > 0 ? "下次至少 " + step + " 碎片" : "起价 " + step + " 碎片") + "</span>" +
+        '</div>' +
+      "</li>";
+    }).join("");
+    Array.prototype.forEach.call(ol.querySelectorAll(".auc-bid"), b => {
+      b.addEventListener("click", () => aucBid(Number(b.getAttribute("data-id"))));
+    });
+  }
+  async function aucLoad(quiet) {
+    try {
+      const j = await api("/api/auct", null, 15000);
+      AUCT.list = j.list || [];
+      AUCT.hist = j.hist || [];
+      AUCT.phase = j.phase || null;
+      AUCT.me = Number(j.me) || 0;
+    } catch (e) {
+      if (!quiet) toast("挂卖拉不到：" + errText(e));
+    }
+    aucFillSelect(); aucPaintHead(); aucRender();
+  }
+  async function aucSell() {
+    if (AUCT.busy) return;
+    if (!needLogin("挂卖")) return;
+    const sel = $("#auctCsel");
+    if (!sel || !sel.value) { toast("卡库里还没有卡"); return; }
+    const parts = String(sel.value).split("|");
+    const card = Number(parts[0]), tier = parts[1] || "N";
+    const min = Math.max(1, Math.floor(Number(($("#auctMin") || {}).value) || 0));
+    const btn = $("#auctSell"), old = btn ? btn.textContent : "";
+    AUCT.busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "挂单中…"; }
+    try {
+      const r = await api("/api/auct/sell", { card: card, tier: tier, min: min }, 20000);
+      if (r.stats) applyLevel(r.stats);
+      const o = S.owned[card];
+      if (o && o.c) {
+        const gi = aucTierIdx[tier];
+        if (o.c[gi] > 0) o.c[gi] -= 1;
+        if (o.c.every(v => v <= 0)) delete S.owned[card];
+        save();
+      }
+      renderStat();
+      toast(tier + " " + aucName(card) + " 已挂上，截止 " + aucFmtEnd(r.end));
+      await aucLoad(true);
+    } catch (e) {
+      toast("挂不上：" + errText(e));
+    } finally {
+      AUCT.busy = false;
+      if (btn) { btn.textContent = old; }
+      aucPaintHead();
+    }
+  }
+  async function aucBid(id) {
+    if (AUCT.busy) return;
+    if (!needLogin("出价")) return;
+    const inp = document.querySelector('.auc-bid-n[data-id="' + id + '"]');
+    const price = Math.max(1, Math.floor(Number(inp && inp.value) || 0));
+    AUCT.busy = true;
+    try {
+      const r = await api("/api/auct/bid", { id: id, price: price }, 20000);
+      if (r.stats) applyLevel(r.stats);
+      renderStat();
+      toast("出价 " + r.price + " 碎片" + (r.ext ? "，加时到 " + aucFmtEnd(r.end) : ""));
+      await aucLoad(true);
+    } catch (e) {
+      toast("出不了价：" + errText(e));
+    } finally {
+      AUCT.busy = false;
+    }
+  }
+  if ($("#auctSell")) $("#auctSell").addEventListener("click", aucSell);
+  if ($("#auctCsel")) $("#auctCsel").addEventListener("focus", aucFillSelect);
+
   window.addEventListener("resize", () => {
     const v = $("#view-market");
     if (v && v.classList.contains("on")) mktChart();

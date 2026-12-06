@@ -372,7 +372,7 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 
 
 /* ---------- 榜 / 账号（v38 重做） ---------- */
-#view-board { display: flex; flex-direction: column; gap: 14px; }
+#view-board.view.on { display: flex; flex-direction: column; gap: 14px; }
 .acct-card, .board-card {
   border-radius: 16px;
   border: 1px solid rgba(255,255,255,.10);
@@ -449,7 +449,7 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
   .acct-av { width: 60px; height: 60px; }
 }
 /* ---------- v39：浅色卡片（原来那块太黑了，跟站点纸感不搭） ---------- */
-#view-board, #view-me, #view-user { display: flex; flex-direction: column; gap: 14px; }
+#view-board.view.on, #view-me.view.on, #view-user.view.on { display: flex; flex-direction: column; gap: 14px; }
 .acct-card, .board-card, .user-card {
   max-width: 560px; margin: 0 auto; width: 100%; box-sizing: border-box;
   padding: 18px 20px; border-radius: 16px;
@@ -589,3 +589,7 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 #view-market .mkt-num{width:96px;padding:8px 10px;border:1px solid #ddd2b8;border-radius:9px;background:#fff;font-size:15px}
 #view-market .mkt-side .hint{margin-left:auto}
 @media (max-width:720px){#view-market .mkt-clock{font-size:26px}#view-market .mkt-price b{font-size:30px}}
+
+/* patch139：.tab 的 display 会盖掉 hidden，补一条兜底；榜单内容只在榜单页出现 */
+.tabs .tab[hidden] { display: none !important; }
+#view-board:not(.on) { display: none; }

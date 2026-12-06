@@ -1696,4 +1696,12 @@
   $("#mute").textContent = muted ? "🔇" : "🔊";
   renderStat();
   renderDex();
+
+  /* patch139b：榜单页只从 #board 进（顶栏不再挂榜单入口，别的页面也看不到排行） */
+  function openHash() {
+    const h = (location.hash || "").replace("#", "");
+    if (h === "board" || h === "market" || h === "dex") switchView(h);
+  }
+  window.addEventListener("hashchange", openHash);
+  openHash();
 })();

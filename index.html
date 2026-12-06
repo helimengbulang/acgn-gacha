@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=122">
+<link rel="stylesheet" href="style.css?v=123">
 </head>
 <body>
 
@@ -282,6 +282,14 @@
           <div class="mkt-sub" id="auctHint"></div>
         </div>
       </div>
+      <!-- patch144：挂卖规则标注（时间 / 加价 / 加时 / 结算） -->
+      <div class="auct-rules" id="auctRules">
+        <div class="auct-rule"><b>挂单</b>每天 21:00 – 次日 14:00 可以把卡挂上市场，重复的卡也能挂，底价自己定</div>
+        <div class="auct-rule"><b>出价</b>挂上后到当天 20:00 都能出价，不能低于底价；卖家自己不能出价</div>
+        <div class="auct-rule"><b>加价</b>有人出价之后，别人再加价，每次至少是当前成交价的 120%</div>
+        <div class="auct-rule"><b>加时</b>19:00 之后第一次有人出价，截止顺延到 20:30；此后只要在截止前最后 10 分钟里还有人加价，就再顺延 10 分钟，一直顺延到没人再加</div>
+        <div class="auct-rule"><b>结算</b>到截止时间按当前成交价成交；一张都没人出价，卡退回卖家</div>
+      </div>
       <div class="auct-sell">
         <input id="auctCq" class="auct-q auct-cq" type="search" autocomplete="off" placeholder="搜我的卡">
         <select id="auctCsel" class="auct-sel"></select>
@@ -328,7 +336,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=122"></script>
+<script src="boot.js?v=123"></script>
 <a id="rulesLink" href="rules.html" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;border:1px solid #d9c48a;background:#fffdf7;color:#8a6d16;font:600 13.5px/1 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(120,95,20,.16)">📖 规则 · 卡牌</a>
 <!-- patch131: 进页面公告 -->
 <style>

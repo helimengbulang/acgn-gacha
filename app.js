@@ -832,31 +832,38 @@
   async function bulkScrap() {
     if (!needLogin("分解")) return;
     if (!sel.size) return;
-    const gain = selTotal();
     const ids = Array.from(sel);
     const doBtn = $("#selDo");
     const doTxt = doBtn.textContent;
+    const CH = 500;            // patch133：一次只发 500 张，服务端按 90 张一批查，免得撞 D1 参数上限
+    let doneCnt = 0, doneFrag = 0;
     doBtn.disabled = true;
-    doBtn.textContent = "分解中…";
     try {
-      const r = await api("/api/scrap", { cards: ids, mode: "dups" }, 20000);
-      (r.list || []).forEach(it => {
-        const cc = tcOf(it.card);
-        if (!cc) return;
-        const from = topIdx(it.card);
-        cc[from] = Math.max(0, (cc[from] || 0) - (it.n || 1));
-        if (cc.every(x => x <= 0)) delete S.owned[it.card];
-      });
-      if (r.frags != null) S.frags = Number(r.frags) || 0;
-      if (r.stats) applyLevel(r.stats);
-      save(); renderStat();
+      for (let i = 0; i < ids.length; i += CH) {
+        const part = ids.slice(i, i + CH);
+        doBtn.textContent = "分解中 " + (i + part.length) + "/" + ids.length;
+        const r = await api("/api/scrap", { cards: part, mode: "dups" }, 30000);
+        doneCnt += Number(r.count) || 0;
+        doneFrag += Number(r.frag) || 0;
+        (r.list || []).forEach(it => {
+          const cc = tcOf(it.card);
+          if (!cc) return;
+          const from = topIdx(it.card);
+          cc[from] = Math.max(0, (cc[from] || 0) - (it.n || 1));
+          if (cc.every(x => x <= 0)) delete S.owned[it.card];
+        });
+        if (r.frags != null) S.frags = Number(r.frags) || 0;
+        if (r.stats) applyLevel(r.stats);
+        save(); renderStat();
+      }
       selMode = false; sel.clear(); renderSelBar(); renderDex();
-      toast("分解 " + (r.count || 0) + " 张，碎片 +" + (r.frag == null ? gain : r.frag).toLocaleString());
+      toast("分解 " + doneCnt + " 张，碎片 +" + doneFrag.toLocaleString());
     } catch (e) {
-      toast("分解失败：" + errText(e));
+      toast("分解失败：" + errText(e) + (doneCnt ? "（已经拆掉 " + doneCnt + " 张）" : ""));
       renderSelBar();
     } finally {
       doBtn.textContent = doTxt;
+      doBtn.disabled = false;
     }
   }
 

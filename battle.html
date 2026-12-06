@@ -1289,11 +1289,10 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   var wrap = document.getElementById("notiWrap");
   if (!wrap) return;
   var ok = document.getElementById("notiOk"), cp = document.getElementById("notiCopy"), tip = document.getElementById("notiTip");
-  var NKEY = "acgnGacha.noti.v1";
-  function seen() { try { return localStorage.getItem(NKEY) === "1"; } catch (e) { return false; } }
-  function mark() { try { localStorage.setItem(NKEY, "1"); } catch (e) {} }
-  function show() { if (seen()) return; if (!wrap.hidden) return; wrap.hidden = false; requestAnimationFrame(function () { wrap.classList.add("on"); }); }
-  function close() { mark(); wrap.classList.remove("on"); setTimeout(function () { wrap.hidden = true; }, 240); }
+  /* patch146：每次加载完进度条弹一次，不多不少（不再用 localStorage 记「看过了」） */
+  var popped = false;
+  function show() { if (popped) return; popped = true; if (!wrap.hidden) return; wrap.hidden = false; requestAnimationFrame(function () { wrap.classList.add("on"); }); }
+  function close() { wrap.classList.remove("on"); setTimeout(function () { wrap.hidden = true; }, 240); }
   ok.addEventListener("click", close);
   wrap.addEventListener("click", function (e) { if (e.target === wrap) close(); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !wrap.hidden) close(); });
@@ -1303,15 +1302,25 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(num).then(done, done); }
     else { try { var t = document.createElement("textarea"); t.value = num; document.body.appendChild(t); t.select(); document.execCommand("copy"); document.body.removeChild(t); done(); } catch (e) { done(); } }
   });
+  /* patch146：等进度条真的跑完（#loading 隐藏 / gone），并且登录闸门也关了，才弹这一次；
+     去掉 25 秒兜底 —— 宁可晚弹，也不在进度条没跑完时提前弹 */
   var ld = document.getElementById("loading");
-  if (!ld) { setTimeout(show, 600); return; }
-  var iv = setInterval(function () {
+  if (!ld) { setTimeout(show, 700); return; }
+  function ldDone() {
     var st = getComputedStyle(ld);
-    if (ld.hidden || ld.classList.contains("gone") || st.display === "none" || st.visibility === "hidden") {
-      clearInterval(iv); setTimeout(show, 400);
-    }
-  }, 350);
-  setTimeout(function () { clearInterval(iv); show(); }, 25000);
+    return ld.hidden || ld.classList.contains("gone") || st.display === "none" || st.visibility === "hidden";
+  }
+  function gateUp() {
+    var g = document.getElementById("loginGate");
+    if (!g || g.hidden) return false;
+    var gs = getComputedStyle(g);
+    if (gs.display === "none" || gs.visibility === "hidden" || Number(gs.opacity) === 0) return false;
+    return g.classList.contains("on") || Number(gs.opacity) > 0;
+  }
+  var iv = setInterval(function () {
+    if (popped) { clearInterval(iv); return; }
+    if (ldDone() && !gateUp()) { clearInterval(iv); setTimeout(show, 380); }
+  }, 200);
 })();
 </script>
 </body>

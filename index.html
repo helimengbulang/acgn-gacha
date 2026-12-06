@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=115">
+<link rel="stylesheet" href="style.css?v=116">
 </head>
 <body>
 
@@ -44,7 +44,7 @@
     <div class="quota">
       <div class="qhead">
         <span>可抽 <b id="qnum">30</b> 次</span>
-        <span class="hint" id="qhint">每分钟恢复 1 次 · 上限 1000</span>
+        <span class="hint" id="qhint">每分钟恢复 10 次 · 上限 10000</span>
       </div>
       <div class="qbar"><i id="qfill"></i></div>
     </div>
@@ -273,7 +273,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=115"></script>
+<script src="boot.js?v=116"></script>
 <a id="rulesLink" href="rules.html" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;border:1px solid #d9c48a;background:#fffdf7;color:#8a6d16;font:600 13.5px/1 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(120,95,20,.16)">📖 规则 · 卡牌</a>
 <!-- patch131: 进页面公告 -->
 <style>

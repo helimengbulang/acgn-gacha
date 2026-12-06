@@ -14,7 +14,7 @@
   const TIERS = ["N", "R", "SR", "SSR", "UR"];
   const TR = { N: 0, R: 1, SR: 2, SSR: 3, UR: 4 };
   /* 2026-12-05 主人定的：取消概率，整池等概率随机，22 万张卡谁都不特殊 */
-  const MAXQ = 1000, REGEN_MS = 60000;           // 基础 1000 次，每分钟 +1
+  const MAXQ = 10000, REGEN_MS = 6000;          // 基础 1 万次，每分钟 +10（每 6 秒 1 次）
   const BONUS = { N: 0, R: 1, SR: 10, SSR: 100, UR: 10000 };    // 抽到返还次数（2026-12-05 主人改：R1 / SR10 / SSR100 / UR10000）
   const FRAG = { N: 1, R: 11, SR: 150, SSR: 3000, UR: 100000 };   // 分解一张同阶卡得多少碎片（2026-12-05 主人改）
   const MERGE_N = 10;                            // 十张一样的卡 → 合成一张高一级
@@ -1567,7 +1567,7 @@
 
   /* ---------- 定时 ---------- */
   setInterval(() => { regen(); renderStat(); }, 1000);
-  /* 登录后次数靠服务端结算：每分钟拉一次，回满就不再拉 */
+  /* 登录后次数靠服务端结算：每 10 秒拉一次（每分钟 +10，回满就不再拉） */
   setInterval(async () => {
     if (!loggedIn()) return;
     if (Number(S.quota || 0) >= MAXQ && document.hidden) return;
@@ -1577,7 +1577,7 @@
       if (r.claims != null) S.claims = Number(r.claims) | 0;
       renderStat();
     } catch (e) {}
-  }, 60000);
+  }, 10000);
 
   /* ---------- 启动 ---------- */
   $("#mute").classList.toggle("off", muted);

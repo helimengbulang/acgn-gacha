@@ -79,14 +79,16 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 .bar i{display:block;height:100%;background:#63d08a}
 .cry.r .bar i,.twr.r .bar i{background:#ffb08a}
 /* 侧栏 */
-.side{display:flex;flex-direction:column;gap:12px;min-width:0;width:320px;grid-column:2;grid-row:2}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0;width:320px;grid-column:2;grid-row:2;max-height:calc(100vh - 130px);overflow:hidden} /* patch121: 整列不超过一屏 */
 .panel h4{margin:0 0 8px;font-size:13px;letter-spacing:.4px}
 .who{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
 .who:last-child{border:0}
 .tag{border-radius:999px;padding:1px 8px;font-size:11px}
 .tag.b{background:var(--blue);color:var(--blueInk)}
 .tag.r{background:var(--red);color:var(--redInk)}
-.hand{display:flex;gap:8px;flex-wrap:wrap;max-height:min(34vh,320px);overflow-y:auto;padding-right:2px} /* patch120: 手牌太多（不勾选=全带）时限高滚动，别把聊天挤出屏幕 */
+.side .card{min-height:0} /* patch121 */
+.side .card.handpanel{flex:1 1 auto;display:flex;flex-direction:column;min-height:120px} /* patch121: 手牌块吃掉剩余高度，聊天固定贴底 */
+.hand{display:flex;gap:8px;flex-wrap:wrap;min-height:0;flex:1 1 auto;overflow-y:auto;padding-right:2px} /* patch121: 手牌多时只在本框内滚 */
 .hcard{width:92px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#fffdf6,#f7edda);
   padding:6px;cursor:pointer;transition:.12s}
 .hcard:hover{border-color:var(--gold);transform:translateY(-2px)}
@@ -204,7 +206,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   .bplast img{width:132px;height:172px;object-fit:cover;object-position:50% 0%;border-radius:12px;border:2px solid #e7d9b4;display:block;margin:8px auto 6px}
   .bplast b{font-size:16px}
   .bphint{font-size:13px;color:#6b6253}
-  .chatbox{max-height:168px;overflow:auto;font-size:13px;line-height:1.6;padding:2px 2px 0}
+  .chatbox{max-height:132px;overflow:auto;font-size:13px;line-height:1.6;padding:2px 2px 0}
   .chatbox .cm{margin:3px 0;word-break:break-word}
   .chatbox .cm b{color:#8a6d1f;margin-right:2px}
   .chatbox .cm.me b{color:#2f6fb5}
@@ -333,7 +335,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
           <h4>战报</h4>
           <div class="logbox" id="log"></div>
         </div>
-        <div class="card panel">
+        <div class="card panel handpanel">
           <h4>手牌（点一张 → 点棋盘空格上场，10 体力）</h4>
           <div class="hand" id="hand"></div>
           <div class="hint" id="opsHint">点自己的卡 → 点空格移动 / 点敌人攻击 / 按钮放技能</div>

@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=111">
+<link rel="stylesheet" href="style.css?v=112">
 </head>
 <body>
 
@@ -272,7 +272,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=111"></script>
+<script src="boot.js?v=112"></script>
 <a id="rulesLink" href="rules.html" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;border:1px solid #d9c48a;background:#fffdf7;color:#8a6d16;font:600 13.5px/1 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(120,95,20,.16)">📖 规则 · 卡牌</a>
 <!-- patch131: 进页面公告 -->
 <style>
@@ -331,6 +331,101 @@
     }
   }, 350);
   setTimeout(function () { clearInterval(iv); show(); }, 25000);
+})();
+</script>
+<!-- patch132: 未登录先弹登录 -->
+<style>
+html.gated, html.gated body{overflow:hidden}
+.gate-wrap{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:22px;
+  background:radial-gradient(1200px 620px at 50% 0%, rgba(255,248,228,.97), rgba(236,229,212,.985));opacity:0;transition:opacity .26s ease}
+.gate-wrap.on{opacity:1}
+.gate-wrap[hidden]{display:none}
+.gate-box{width:min(400px,92vw);background:#fffdf6;border:2px solid #d9c49b;border-radius:18px;padding:26px 24px 20px;
+  box-shadow:0 18px 50px rgba(120,95,20,.22);transform:translateY(12px);transition:transform .26s ease}
+.gate-wrap.on .gate-box{transform:none}
+.gate-brand{font:800 21px/1.2 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#3b3529;letter-spacing:.5px}
+.gate-brand span{background:linear-gradient(180deg,#f7d16a,#dfa92a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gate-sub{margin:9px 0 18px;font-size:12.5px;line-height:1.7;color:#8a8374}
+.gate-fld{display:block;margin:0 0 11px}
+.gate-fld span{display:block;font-size:12px;color:#8a8374;margin-bottom:5px}
+.gate-fld input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #e2d6bb;border-radius:10px;background:#fff;
+  font:15px/1.2 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#3b3529;outline:none}
+.gate-fld input:focus{border-color:#d9b46a;box-shadow:0 0 0 3px rgba(217,180,106,.18)}
+.gate-btns{display:flex;gap:10px;margin-top:16px}
+.gate-btn{flex:1;padding:12px 0;border-radius:11px;border:1px solid #d9c49b;background:#fffdf6;color:#6b5a2a;
+  font:700 15px/1 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;cursor:pointer}
+.gate-btn.pri{border-color:#e0b23c;background:linear-gradient(180deg,#f7d16a,#e8b73a);color:#4a3a0c;box-shadow:0 6px 16px rgba(200,150,30,.24)}
+.gate-btn:disabled{opacity:.55;cursor:default}
+.gate-msg{min-height:18px;margin-top:12px;font-size:12.5px;line-height:1.6;color:#b0453c}
+.gate-msg.ok{color:#3f7a44}
+.gate-tip{margin-top:14px;padding-top:12px;border-top:1px dashed #e7dcc4;font-size:12px;line-height:1.7;color:#9a927f}
+</style>
+<div class="gate-wrap" id="loginGate" hidden>
+  <div class="gate-box">
+    <div class="gate-brand">ACGN <span>抽抽卡</span></div>
+    <div class="gate-sub">先登录再抽卡 —— 一个邮箱一个号，换设备用同一个邮箱，图鉴 / 次数 / 碎片都跟着走。</div>
+    <label class="gate-fld"><span>邮箱</span><input id="gateMail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
+    <label class="gate-fld"><span>密码</span><input id="gatePw" type="password" autocomplete="current-password" placeholder="至少 6 位"></label>
+    <div class="gate-btns">
+      <button class="gate-btn pri" id="gateLogin" type="button">登录</button>
+      <button class="gate-btn" id="gateReg" type="button">注册新号</button>
+    </div>
+    <div class="gate-msg" id="gateMsg"></div>
+    <div class="gate-tip">忘了密码可以在群里找群主 · 有问题进群 1106789398</div>
+  </div>
+</div>
+<script>
+(function () {
+  var KEY = "acgnGacha.acct";
+  function tok() {
+    try {
+      var o = JSON.parse(localStorage.getItem(KEY) || "null");
+      var t = (o && o.token) || "";
+      return /^[a-f0-9]{48}$/i.test(String(t)) ? String(t) : "";
+    } catch (e) { return ""; }
+  }
+  var wrap = document.getElementById("loginGate");
+  if (!wrap) return;
+  if (tok()) return;                       /* 已登录：不弹 */
+  wrap.hidden = false;
+  requestAnimationFrame(function () { wrap.classList.add("on"); });
+  try { document.documentElement.classList.add("gated"); } catch (e) {}
+  var BASE = (((document.querySelector('meta[name="gacha-api"]') || {}).content) || window.GACHA_API || "").replace(/\/+$/, "");
+  var mail = document.getElementById("gateMail"), pw = document.getElementById("gatePw"), msg = document.getElementById("gateMsg");
+  var btnL = document.getElementById("gateLogin"), btnR = document.getElementById("gateReg");
+  function say(t, ok) { msg.textContent = t; msg.className = "gate-msg" + (ok ? " ok" : ""); }
+  function go(kind) {
+    var em = (mail.value || "").trim(), p = pw.value || "";
+    if (!em) { say("先填邮箱"); mail.focus(); return; }
+    if (!p) { say("再填密码"); pw.focus(); return; }
+    btnL.disabled = true; btnR.disabled = true;
+    say(kind === "reg" ? "注册中…" : "登录中…", true);
+    var body = kind === "reg" ? { email: em, pw: p, name: em.split("@")[0] } : { email: em, pw: p };
+    fetch(BASE + (kind === "reg" ? "/api/reg" : "/api/login"), {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { st: r.status, j: j || {} }; });
+    }).then(function (x) {
+      if (x.st !== 200 || !x.j.token) {
+        btnL.disabled = false; btnR.disabled = false;
+        say(x.j.error || (kind === "reg" ? "注册失败" : "登录失败"));
+        return;
+      }
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ token: String(x.j.token).toLowerCase(), user: x.j.user || x.j.u || { email: em } }));
+      } catch (e) {}
+      say("好了，正在进入…", true);
+      setTimeout(function () { location.reload(); }, 260);
+    }).catch(function () {
+      btnL.disabled = false; btnR.disabled = false;
+      say("网络没通，稍后再试");
+    });
+  }
+  btnL.addEventListener("click", function () { go("login"); });
+  btnR.addEventListener("click", function () { go("reg"); });
+  mail.addEventListener("keydown", function (e) { if (e.key === "Enter") pw.focus(); });
+  pw.addEventListener("keydown", function (e) { if (e.key === "Enter") go("login"); });
+  setTimeout(function () { try { mail.focus(); } catch (e) {} }, 320);
 })();
 </script>
 </body>

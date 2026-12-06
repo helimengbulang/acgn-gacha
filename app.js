@@ -1136,7 +1136,7 @@
       const cur = Number(a.cur) || 0, step = Number(a.step) || 0, tier = aucTier(a.tier);
       const act = seller
         ? '<button class="btn ghost small" type="button" disabled>我的挂单</button>'
-        : '<input class="mkt-num auc-bid-n" type="number" min="' + step + '" step="1" value="' + step + '" data-id="' + a.id + '">' +
+        : '<input class="mkt-num auc-bid-n" type="number" min="' + step + '" step="1" placeholder="≥' + step + '" data-id="' + a.id + '">' +
           '<button class="btn small auc-bid" type="button" data-id="' + a.id + '">出价</button>';
       return '<div class="auct-cell' + (seller ? " mine" : "") + '" data-aid="' + a.id + '">' +
         '<div class="auct-pic"><img data-art="' + a.card + '" data-tier="' + tier + '" alt=""></div>' +
@@ -1174,7 +1174,19 @@
     if (!sel || !sel.value) { toast("卡库里还没有卡"); return; }
     const parts = String(sel.value).split("|");
     const card = Number(parts[0]), tier = parts[1] || "N";
-    const min = Math.max(1, Math.floor(Number(($("#auctMin") || {}).value) || 0));
+    /* patch143：底价不给默认值，空着点挂单就失败，并提示他填 */
+    const minEl = $("#auctMin");
+    const rawMin = String(minEl && minEl.value != null ? minEl.value : "").trim();
+    const min = Math.floor(Number(rawMin));
+    if (!rawMin || !isFinite(min) || min < 1) {
+      toast("挂单失败：请先填底价（碎片）");
+      if (minEl) {
+        minEl.focus();
+        minEl.classList.add("bad");
+        setTimeout(function () { minEl.classList.remove("bad"); }, 1400);
+      }
+      return;
+    }
     const btn = $("#auctSell"), old = btn ? btn.textContent : "";
     AUCT.busy = true;
     if (btn) { btn.disabled = true; btn.textContent = "挂单中…"; }
@@ -1203,7 +1215,19 @@
     if (AUCT.busy) return;
     if (!needLogin("出价")) return;
     const inp = document.querySelector('.auc-bid-n[data-id="' + id + '"]');
-    const price = Math.max(1, Math.floor(Number(inp && inp.value) || 0));
+    /* patch143：出价也不给默认值，空着点就提示要填多少起 */
+    const rawBid = String(inp && inp.value != null ? inp.value : "").trim();
+    const price = Math.floor(Number(rawBid));
+    const need = Math.max(1, Math.floor(Number(inp && inp.getAttribute("min")) || 1));
+    if (!rawBid || !isFinite(price) || price < need) {
+      toast(rawBid ? ("出价不能低于 " + need + " 碎片") : ("请先填出价（至少 " + need + " 碎片）"));
+      if (inp) {
+        inp.focus();
+        inp.classList.add("bad");
+        setTimeout(function () { inp.classList.remove("bad"); }, 1400);
+      }
+      return;
+    }
     AUCT.busy = true;
     try {
       const r = await api("/api/auct/bid", { id: id, price: price }, 20000);

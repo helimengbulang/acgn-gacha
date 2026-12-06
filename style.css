@@ -664,3 +664,7 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
 /* ===== patch142b 挂卖搜索 ===== */
 .auct-cq { flex: 0 0 132px; height: 34px; padding: 0 12px; font-size: 13px; border-radius: 999px; }
 @media (max-width: 720px) { .auct-cq { flex: 1 1 100%; } }
+
+/* ===== patch143：底价/出价不给默认值 ===== */
+.mkt-num.bad { border-color: #d9534f !important; box-shadow: 0 0 0 3px rgba(217,83,79,.18) !important; }
+#auctMin::placeholder, .auc-bid-n::placeholder { color: #9a9384; opacity: 1; }

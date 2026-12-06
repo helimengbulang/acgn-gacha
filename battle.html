@@ -86,7 +86,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 .tag{border-radius:999px;padding:1px 8px;font-size:11px}
 .tag.b{background:var(--blue);color:var(--blueInk)}
 .tag.r{background:var(--red);color:var(--redInk)}
-.hand{display:flex;gap:8px;flex-wrap:wrap}
+.hand{display:flex;gap:8px;flex-wrap:wrap;max-height:min(34vh,320px);overflow-y:auto;padding-right:2px} /* patch120: 手牌太多（不勾选=全带）时限高滚动，别把聊天挤出屏幕 */
 .hcard{width:92px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(180deg,#fffdf6,#f7edda);
   padding:6px;cursor:pointer;transition:.12s}
 .hcard:hover{border-color:var(--gold);transform:translateY(-2px)}
@@ -125,7 +125,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 .dcard.lock{opacity:.55;filter:grayscale(1);cursor:not-allowed;background:#f4f2ec}
 .dcard.lock b{color:#8d8a82}
 .dcard.lock:hover{border-color:var(--line)}
-.logbox{font-size:12px;max-height:190px;overflow:auto;color:var(--ink2)}
+.logbox{font-size:12px;max-height:150px;overflow:auto;color:var(--ink2)} /* patch120: 战报也让位给聊天 */
 .logbox div{padding:2px 0;border-bottom:1px dotted #eee4cd}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(43,36,24,.93);color:#fff8e6;
   padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:99;max-width:88vw;text-align:center}

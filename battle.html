@@ -126,6 +126,31 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:99;max-width:88vw;text-align:center}
 #toast.on{opacity:1;bottom:34px}
 .foot{margin-top:18px;font-size:12px;color:var(--ink2);text-align:center}
+
+/* patch92: 拥有的卡排前面 / 3 套卡组 / 卡面 + 技能 */
+.dcard{display:flex;gap:8px;align-items:flex-start}
+.dcard .art{width:46px;height:60px;border-radius:6px;object-fit:cover;background:#efede6;flex:none}
+.dcard .tx{min-width:0;flex:1}
+.dcard .tx b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcard.lock .art{filter:grayscale(1);opacity:.62}
+.hcard{display:flex;gap:8px;align-items:center;text-align:left}
+.hcard .hart{width:40px;height:52px;border-radius:6px;object-fit:cover;background:#efede6;flex:none}
+.hcard .hx{min-width:0}
+.presets{margin-top:12px;border-top:1px dashed #eee4cd;padding-top:10px}
+.presetrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.pslot{flex:1;min-width:210px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--paper);font-size:12px;color:var(--ink2)}
+.pslot b{display:block;font-size:13px;color:var(--ink);margin-bottom:3px}
+.pslot .pn{min-height:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pslot .row{margin-top:6px;gap:6px}
+.pslot button{padding:4px 10px;font-size:12px}
+#cardPop{position:fixed;right:18px;bottom:18px;width:252px;border:1px solid var(--line);border-radius:14px;
+  background:#fffdf6;box-shadow:0 10px 34px rgba(60,45,20,.2);padding:10px;z-index:80;display:none}
+#cardPop img{width:100%;height:196px;object-fit:cover;border-radius:10px;background:#efede6;display:block}
+#cardPop .n{font-weight:800;font-size:15px;margin:8px 0 2px}
+#cardPop .m{font-size:12px;color:var(--ink2);line-height:1.5}
+#cardPop .sk{margin-top:6px;font-size:12px;color:#8a6a12;background:#fff6d8;border-radius:8px;padding:6px 8px;line-height:1.5}
+#cardPop .x{position:absolute;top:4px;right:6px;border:0;background:rgba(255,255,255,.86);border-radius:999px;
+  width:22px;height:22px;line-height:1;font-size:15px;cursor:pointer;color:#6b6355}
 </style>
 </head>
 <body>
@@ -154,6 +179,13 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       <div class="row" style="margin-top:10px">
         <span class="hint" id="deckHint"></span>
         <div class="decklegend"><i class="g"></i>你的 SSR<i class="c"></i>你的 UR<i class="x"></i>还没抽到（不能选）</div>
+      <div class="presets">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <b style="font-size:13px">我的卡组（可以存 3 套）</b>
+          <span class="hint">上面勾好之后点「存到这套」</span>
+        </div>
+        <div class="presetrow" id="presetRow"></div>
+      </div>
       </div>
     </div>
     <div class="card lob">
@@ -232,6 +264,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     <div class="foot">服务端判定：30 秒没动，自动进入对方回合</div>
   </div>
 </div>
+<div id="cardPop"></div>
 <div id="toast"></div>
 
 <script>
@@ -337,9 +370,11 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       var d = document.createElement("div");
       d.className = "dcard" + (have ? (isUr ? " ur" : " ssr") : " lock") + (DECK.pick.indexOf(c.id) >= 0 ? " on" : "");
       d.dataset.id = c.id;
-      d.innerHTML = "<b>" + c.name + "</b>" + (c.placeholder ? "数值待定（等你给）" : (c.type + " · 伤 " + c.dmg + " 移 " + c.spd + " 距 " + c.range + " 血 " + c.hp));
+      d.innerHTML = '<img class="art" loading="lazy" src="' + artSmall(c.id) + '" alt="">' +
+        '<div class="tx"><b>' + c.name + '</b>' + (c.placeholder ? "数值待定（等你给）" : (c.type + " · 伤 " + c.dmg + " 移 " + c.spd + " 距 " + c.range + " 血 " + c.hp)) + "</div>";
       d.title = (have ? (isUr ? "UR（你有）" : "SSR（你有）") : "还没抽到，不能选") + (c.placeholder ? " · 数值还没定，等鱼主人给" : (c.skill ? " · " + c.skill : ""));
       d.addEventListener("click", function(){
+        showCard(c.id);
         if (!have) { toast("「" + c.name + "」你还没抽到，先去抽卡"); return; }
         var i = DECK.pick.indexOf(c.id);
         if (i >= 0) DECK.pick.splice(i, 1);
@@ -355,6 +390,13 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     DECK.mine = (r.status === 200 && r.j && r.j.cards) || [];
     DECK.byId = {};
     DECK.mine.forEach(function (c) { DECK.byId[c.id] = c; });
+    DECK.mine.sort(function(a, b){
+      var ao = a.owned ? 1 : 0, bo = b.owned ? 1 : 0;
+      if (ao !== bo) return bo - ao;
+      if (Number(a.tier) !== Number(b.tier)) return Number(b.tier) - Number(a.tier);
+      return String(a.name).localeCompare(String(b.name), "zh-Hans-CN");
+    });
+    presetLoad(); paintPresets();
     var saved = pickStore();
     if (saved && saved.length) DECK.pick = saved.filter(function(k){
       return DECK.mine.some(function(c){ return c.id === k && c.owned; });
@@ -362,6 +404,74 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     paintPick();
   }
   function deckArg(){ return DECK.pick.length ? DECK.pick.slice() : []; }
+  /* patch92: 卡面 / 3 套卡组 / 详情浮卡 */
+  function artSmall(id){ return "https://helimengbulang.github.io/acgn-img-" + "abc".charAt(Number(id) % 3) + "/t/" + id + ".webp"; }
+  function artBig(id){
+    return "https://wsrv.nl/?url=api.bgm.tv%2Fv0%2Fcharacters%2F" + id + "%2Fimage%3Ftype%3Dlarge&output=webp&w=300&q=72";
+  }
+  var PRESETS = [null, null, null];
+  function presetLoad(){
+    try{ var a = JSON.parse(localStorage.getItem("acgnBattle.presets") || "null");
+      if (Array.isArray(a)) PRESETS = [a[0] || null, a[1] || null, a[2] || null]; }catch(e){}
+  }
+  function presetSave(){ try{ localStorage.setItem("acgnBattle.presets", JSON.stringify(PRESETS)); }catch(e){} }
+  function presetUse(i){
+    var p = PRESETS[i] || [];
+    if (!p.length) return toast("卡组 " + (i+1) + " 还是空的");
+    DECK.pick = p.filter(function(k){ return DECK.byId[k] && DECK.byId[k].owned; });
+    if (!DECK.pick.length) return toast("这套里的卡你现在没有了");
+    pickStore(DECK.pick); paintPick(); paintPresets();
+    toast("已换成卡组 " + (i+1) + "（" + DECK.pick.length + " 张）");
+  }
+  function presetPut(i){
+    if (!DECK.pick.length) return toast("先在上面勾几张卡再存");
+    PRESETS[i] = DECK.pick.slice(); presetSave(); paintPresets();
+    toast("已存到卡组 " + (i+1) + "（" + PRESETS[i].length + " 张）");
+  }
+  function presetClear(i){ PRESETS[i] = null; presetSave(); paintPresets(); toast("卡组 " + (i+1) + " 清空了"); }
+  function paintPresets(){
+    var box = $("#presetRow"); if (!box) return; box.innerHTML = "";
+    for (var i = 0; i < 3; i++){
+      (function(i){
+        var p = PRESETS[i] || [];
+        var d = document.createElement("div"); d.className = "pslot";
+        var names = p.slice(0, 3).map(function(k){ return (DECK.byId[k] || {}).name || k; }).join("、");
+        d.innerHTML = "<b>卡组 " + (i+1) + (p.length ? "（" + p.length + " 张）" : "（空）") + "</b>" +
+          '<div class="pn">' + (p.length ? names + (p.length > 3 ? " …" : "") : "还没存过") + "</div>" +
+          '<div class="row"><button data-a="use">用这套</button><button data-a="put">存到这套</button><button data-a="clr">清空</button></div>';
+        d.querySelectorAll("button").forEach(function(b){
+          b.addEventListener("click", function(){
+            var a = b.dataset.a;
+            if (a === "use") presetUse(i); else if (a === "put") presetPut(i); else presetClear(i);
+          });
+        });
+        box.appendChild(d);
+      })(i);
+    }
+  }
+  function showCard(id){
+    var c = DECK.byId[id] || CARDS[id] || null;
+    var pop = $("#cardPop"); if (!pop) return;
+    if (!c){ pop.style.display = "none"; return; }
+    var isUr = Number(c.tier) >= 4;
+    var tier = isUr ? "UR" : (Number(c.tier) === 3 ? "SSR" : "普通卡");
+    var stats = c.placeholder ? "数值待定（等你给）"
+      : ((c.type || "?") + " · 伤 " + (c.dmg || 0) + " 移 " + (c.spd || 0) + " 距 " + (c.range || 0) + " 血 " + (c.hp || 0));
+    pop.innerHTML = '<button class="x" title="关掉">×</button>' +
+      '<img src="' + artBig(c.id) + '" alt="">' +
+      '<div class="n">' + (c.name || id) + '</div>' +
+      '<div class="m">' + tier + (c.work ? " · " + c.work : "") + (c.owned === false ? " · 还没抽到" : "") + '</div>' +
+      '<div class="m">' + stats + '</div>' +
+      (c.skill ? '<div class="sk">技能：' + c.skill + '</div>'
+        : (c.placeholder ? '<div class="sk">技能还没定（等你给）</div>' : ""));
+    pop.style.display = "block";
+    var img = pop.querySelector("img");
+    img.addEventListener("error", function(){
+      if (img.dataset.fb) return; img.dataset.fb = "1"; img.src = artSmall(c.id);
+    });
+    pop.querySelector(".x").addEventListener("click", function(){ pop.style.display = "none"; });
+  }
+
 
   function enterLobby(){
     show("lobbyView");
@@ -492,7 +602,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     d.innerHTML = '<div class="nm">'+ (u.name||def.name||u.card) +'</div>'+
       '<div>'+u.hp+'/'+u.hpMax+'</div>'+
       '<div class="hpbar"><i style="width:'+Math.max(0,Math.round(u.hp/u.hpMax*100))+'%"></i></div>';
-    d.addEventListener("click", function(ev){ ev.stopPropagation(); onUnitClick(u); });
+    d.addEventListener("click", function(ev){ ev.stopPropagation(); showCard(u.card); onUnitClick(u); });
     return d;
   }
   function gemEl(cr){
@@ -520,12 +630,13 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       var def = DECK.byId[cid] || CARDS[cid] || {name:cid,type:"?",dmg:0,spd:0,range:0,hp:0};
       var d = document.createElement("div");
       d.className = "hcard" + (UI.mode==="place" && UI.card===cid ? " sel":"");
-      d.innerHTML = '<div class="n">'+def.name+'</div><div class="t">'+def.type+'</div>'+
+      d.innerHTML = '<img class="hart" loading="lazy" src="'+artSmall(cid)+'" alt="">'+
+        '<div class="hx"><div class="n">'+def.name+'</div><div class="t">'+def.type+'</div>'+
         '<div class="s">伤 '+def.dmg+' · 移 '+def.spd+' · 距 '+def.range+' · 血 '+def.hp+'</div>';
       d.title = def.skill || "";
       d.addEventListener("click", function(){
         if (!myTurn()) return toast("还没到你");
-        UI.mode = "place"; UI.card = cid; UI.uid = "";
+        showCard(cid); UI.mode = "place"; UI.card = cid; UI.uid = "";
         renderGrid(); renderHand(); updateOps();
       });
       box.appendChild(d);

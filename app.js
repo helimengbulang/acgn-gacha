@@ -1140,7 +1140,7 @@
           '<button class="btn small auc-bid" type="button" data-id="' + a.id + '">出价</button>';
       return '<div class="auct-cell' + (seller ? " mine" : "") + '" data-aid="' + a.id + '">' +
         '<div class="auct-pic"><img data-art="' + a.card + '" data-tier="' + tier + '" alt=""></div>' +
-        (cur > 0 ? '<div class="auct-badge">成交 ' + cur + ' 碎片 · ' + (a.bname || "玩家") + '</div>' : "") +
+        (cur > 0 ? '<div class="auct-badge">成交 ' + cur + ' 碎片<span class="auct-bn">' + (a.bname || "玩家") + '</span></div>' : "") +
         '<b class="auct-tier t' + tier + '">' + tier + '</b>' +
         '<div class="auct-nm">' + aucName(a.card) + '</div>' +
         '<div class="auct-sub">' + (cur > 0 ? "当前 " + cur + " 碎片" : "底价 " + a.min + " 碎片") + '</div>' +

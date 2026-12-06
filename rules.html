@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>卡牌对决 · 规则与卡牌</title>
+<style>
+  :root{ --ink:#2b2a26; --gold:#c9a227; --line:#e8ddc4; --paper:#fffdf7; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:#fbf6ea; color:var(--ink);
+    font:15px/1.75 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; }
+  .wrap{ max-width:1040px; margin:0 auto; padding:28px 20px 80px; }
+  h1{ font-size:26px; margin:6px 0 4px; letter-spacing:.5px; }
+  .sub{ color:#8a8374; font-size:13px; margin-bottom:22px; }
+  .sub b{ color:var(--gold); }
+  nav{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 26px; }
+  nav a{ font-size:13px; padding:6px 12px; border:1px solid var(--line); border-radius:999px;
+    background:var(--paper); color:#6b6555; text-decoration:none; }
+  nav a:hover{ border-color:var(--gold); color:var(--gold); }
+  section{ background:var(--paper); border:1px solid var(--line); border-radius:14px;
+    padding:20px 22px; margin:0 0 18px; box-shadow:0 2px 0 rgba(0,0,0,.02); }
+  h2{ font-size:18px; margin:0 0 14px; padding-left:10px; border-left:4px solid var(--gold); }
+  h3{ font-size:15px; margin:18px 0 8px; color:#6b6555; }
+  p,li{ margin:6px 0; }
+  ul{ padding-left:20px; }
+  table{ border-collapse:collapse; width:100%; font-size:14px; }
+  th,td{ border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; }
+  th{ color:#8a8374; font-weight:600; font-size:13px; }
+  td b{ color:#b5443a; }
+  .grid-cards{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+  .ccard{ display:flex; gap:12px; align-items:flex-start; border:1px solid var(--line);
+    border-radius:12px; padding:10px; background:#fffef9; }
+  .ccard img{ width:78px; height:104px; object-fit:cover; object-position:50% 0%;
+    border-radius:8px; background:#f2ecdd; flex:none; }
+  .cname{ font-weight:700; }
+  .cstat{ font-size:13px; color:#6b6555; }
+  .cstat b{ color:#b5443a; }
+  .cskill{ font-size:12.5px; color:#7a7364; margin-top:4px; }
+  .job{ display:inline-block; font-size:11.5px; padding:1px 7px; border-radius:999px;
+    border:1px solid currentColor; line-height:1.6; font-weight:600; }
+  .j-输出{ color:#c0392b; } .j-刺客{ color:#8e44ad; } .j-战士{ color:#b9770e; }
+  .j-坦克{ color:#2471a3; } .j-辅助{ color:#1e8449; }
+  .kbd{ display:inline-block; padding:0 6px; border:1px solid var(--line); border-bottom-width:2px;
+    border-radius:5px; background:#fff; font-size:12.5px; color:#6b6555; }
+  .note{ font-size:13px; color:#8a8374; }
+  .warn{ border-left:3px solid #c0392b; padding-left:12px; color:#8a4a45; }
+  footer{ text-align:center; color:#a89f8a; font-size:12.5px; margin-top:30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>卡牌对决 · 规则与卡牌</h1>
+  <div class="sub">这张页面的数值直接从对战引擎 <code>worker/src/index.js</code> 抽出，<b>每次改规则或卡牌都会同步重发</b> · 生成于 2026/12/6 15:51:15</div>
+
+  <nav>
+    <a href="#play">怎么玩</a>
+    <a href="#map">地图与目标</a>
+    <a href="#turn">回合与体力</a>
+    <a href="#act">行动与消耗</a>
+    <a href="#cards">八张设计卡</a>
+    <a href="#pool">其他卡（按职业）</a>
+    <a href="#win">胜负</a>
+    <a href="battle.html">← 回到对战</a>
+  </nav>
+
+  <section id="play">
+    <h2>一、怎么玩（三分钟版）</h2>
+    <ol>
+      <li><b>选卡</b>：开房前最多挑 <b>10 张</b>自己的 SSR / UR（不勾就取你拥有的前 10 张）。三种卡组槽可以分别存。</li>
+      <li><b>组局</b>：建房方是蓝方也是<b>房主</b>，把房号发给对方；两人都点「准备好了」之后，房主点「开始游戏」。</li>
+      <li><b>上场</b>：点手牌里的卡 → 点自己半场的空格（第 1–2 行），花 <b>10 体力</b>。</li>
+      <li><b>动</b>：点自己的卡 → 点空格移动、点敌人攻击、或按「放技能」。移动和普通攻击<b>不花体力</b>，技能花 <b>1 点</b>。</li>
+      <li><b>目标</b>：打掉对方的<b>水晶</b>（F11 红 / F1 蓝，各 20 血）。水晶一倒立刻判负，没有回合上限。</li>
+    </ol>
+    <p class="note">选中不会掉：点一张自己的卡之后，只要不再点别的卡，做完一次攻击或技能它还是选中的，可以继续走位或再打。</p>
+  </section>
+
+  <section id="map">
+    <h2>二、地图与目标</h2>
+    <ul>
+      <li>棋盘 <b>11 × 11</b>，横轴 A–K，纵轴 1–11，蓝方在下方（1–2 行），红方在上方（10–11 行）。</li>
+      <li><b>水晶</b>：F1（蓝，20 血）、F11（红，20 血）。水晶挡路，且每轮只在蓝方回合开头开火一次。</li>
+      <li><b>防御塔</b>：C4 / F4 / I4（蓝）与 C8 / F8 / I8（红），各 <b>10 血</b>；被摧毁后格子空出来，塔不再开火。</li>
+      <li>塔和水晶都会打人：每回合开始，对以自己为中心的 <b>3×3 八格</b>内敌方单位各造成 <b>1 点</b>。棋盘上淡蓝 / 淡红的格子就是它们的射程。</li>
+      <li>场上单位、塔、水晶<b>都挡路</b>，不能穿过、不能停在别人身上。</li>
+    </ul>
+  </section>
+
+  <section id="turn">
+    <h2>三、回合与体力</h2>
+    <ul>
+      <li>一人一回合，每次行动 <b>20 秒</b>；每做一个动作（上牌 / 移动 / 攻击 / 技能）就重新计满 20 秒，超时自动交给对方。</li>
+      <li><b>体力</b>：第 1 轮蓝方 <b>30</b>、红方 <b>25</b>；从第 2 轮起每回合 <b>+5</b>，并且<b>上一轮没花完的会继承下来</b>（例：蓝方第 1 轮剩 10，第 2 轮就是 15）。</li>
+      <li>回合开始会依次发生：发体力 → 己方每座活塔对周围 3×3 打 1 点 →（蓝方回合额外）水晶对周围 3×3 打 1 点 → 自己所有单位复位（可再动）。</li>
+      <li>「结束回合」是自觉交棒：这回合没动的单位下回合还能动。</li>
+    </ul>
+  </section>
+
+  <section id="act">
+    <h2>四、行动与消耗</h2>
+    <table>
+      <tr><th>行动</th><th>怎么操作</th><th>消耗</th><th>说明</th></tr>
+      <tr><td><b>上场</b></td><td>点手牌 → 点自己半场空格</td><td>10 体力</td><td>同一张卡场上只能有一张</td></tr>
+      <tr><td><b>移动</b></td><td>点自己的卡 → 点相邻空格</td><td>0</td><td>按「移」值走格数，可分开走</td></tr>
+      <tr><td><b>攻击</b></td><td>点自己的卡 → 点射程内敌人</td><td>0</td><td>距离按曼哈顿算，一次攻击用掉这个单位的行动</td></tr>
+      <tr><td><b>技能</b></td><td>选中自己 → 点「放技能」</td><td>1 体力</td><td>不占行动，放完还能移动 / 攻击</td></tr>
+      <tr><td><b>阵亡</b></td><td>—</td><td>—</td><td>血量归零回手牌，可以再上场（再花 10 体力）</td></tr>
+    </table>
+  </section>
+
+  <section id="cards">
+    <h2>五、八张设计卡（有技能的）</h2>
+    <div class="grid-cards">
+    <div class="ccard">
+      <img src="https://helimengbulang.github.io/acgn-img-a/t/19039.webp" alt="比企谷八幡" loading="lazy">
+      <div class="cinfo">
+        <div class="cname">比企谷八幡 <span class="job j-刺客">刺客</span></div>
+        <div class="cstat">伤 <b>2</b> · 移 <b>3</b> · 距 <b>1</b> · 血 <b>8</b></div>
+        <div class="cskill">自爆 · 扣自己 1 点血，本回合攻击伤害 +2（只剩 1 血时会先自爆回手）</div>
+      </div>
+    </div>
+    <div class="ccard">
+      <img src="https://helimengbulang.github.io/acgn-img-a/t/12393.webp" alt="牧濑红莉栖" loading="lazy">
+      <div class="cinfo">
+        <div class="cname">牧濑红莉栖 <span class="job j-辅助">辅助</span></div>
+        <div class="cstat">伤 <b>1</b> · 移 <b>1</b> · 距 <b>1</b> · 血 <b>4</b></div>
+        <div class="cskill">助手 · 本回合给一名友方卡牌回复 2 点血</div>
+      </div>
+    </div>
+    <div class="ccard">
+      <img src="https://helimengbulang.github.io/acgn-img-a/t/604.webp" alt="中野梓" loading="lazy">
+      <div class="cinfo">
+        <div class="cname">中野梓 <span class="job j-辅助">辅助</span></div>
+        <div class="cstat">伤 <b>1</b> · 移 <b>1</b> · 距 <b>1</b> · 血 <b>5</b></div>
+        <div class="cskill">天使 · 本回合让一名友方卡牌再行动一次（攻击或移动都行）</div>
+      </div>
+    </div>
+    <div class="ccard">
+      <img src="https://helimengbulang.github.io/acgn-img-a/t/48.webp" alt="凉宫春日" loading="lazy">
+      <div class="cinfo">
+        <div class="cname">凉宫春日 <span class="job j-输出">输出</span></div>
+        <div class="cstat">伤 <b>3</b> · 移 <b>1</b> · 距 <b>3</b> · 血 <b>4</b></div>
+        <div class="cskill">GOD · 站在敌方半场时，本回合攻击距离无限</div>
+      </div>
+    </div>
+    <div class="ccard">
+      <img src="https://helimengbulang.github.io/acgn-img-a/t/273.webp" alt="阿尔托莉雅" loading="lazy">
+      <div class="cinfo">
+        <div class="cname">阿尔托莉雅 <span class="job j-战士">战士</span></div>
+        <div class="cstat">伤 <b>2</b> · 移 <b>1</b> · 距 <b>2</b> · 血 <b>8</b></div>
+        <div class="cskill">咖喱棒 · 对与自己同一列的敌方卡牌各造成 2 点伤害</div>
+      </div>
+    </div>
+    <div class="ccard">
+      <img src="https://helimengbulang.github.io/acgn-img-a/t/102090.webp" alt="喜多川海梦" loading="lazy">
+      <div class="cinfo">
+        <div class="cname">喜多川海梦 <span class="job j-坦克">坦克</span></div>
+        <div class="cstat">伤 <b>1</b> · 移 <b>1</b> · 距 <b>1</b> · 血 <b>12</b></div>
+        <div class="cskill">换装 · 使用后回复上一个敌方回合受到伤害的一半（小数向下取整）</div>
+      </div>
+    </div>
+    <div class="ccard">
+      <img src="https://helimengbulang.github.io/acgn-img-a/t/130665.webp" alt="安和昴" loading="lazy">
+      <div class="cinfo">
+        <div class="cname">安和昴 <span class="job j-坦克">坦克</span></div>
+        <div class="cstat">伤 <b>1</b> · 移 <b>1</b> · 距 <b>1</b> · 血 <b>12</b></div>
+        <div class="cskill">电灯泡 · 用技能后把一名敌方卡牌往相邻格推一格</div>
+      </div>
+    </div>
+    <div class="ccard">
+      <img src="https://helimengbulang.github.io/acgn-img-a/t/86246.webp" alt="芙莉莲" loading="lazy">
+      <div class="cinfo">
+        <div class="cname">芙莉莲 <span class="job j-输出">输出</span></div>
+        <div class="cstat">伤 <b>2</b> · 移 <b>1</b> · 距 <b>4</b> · 血 <b>4</b></div>
+        <div class="cskill">魔爆 · 本回合攻击距离正好为 4 的敌方卡牌时伤害 +3</div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <section id="pool">
+    <h2>六、其他卡（按职业给数值）</h2>
+    <p>池子里其余卡还没有专属技能，按<b>职业基准数值</b>上场就能打。职业由卡 id 稳定分配（同一张卡永远同一个职业），UR 额外 +1 伤 / +1 距 / +2 血。</p>
+    <table>
+      <tr><th>职业</th><th>伤害</th><th>移动</th><th>射程</th><th>血量</th></tr>
+      <tr><td><span class="job j-输出">输出</span></td><td>3</td><td>1</td><td>3</td><td>4</td></tr>
+      <tr><td><span class="job j-刺客">刺客</span></td><td>3</td><td>3</td><td>1</td><td>6</td></tr>
+      <tr><td><span class="job j-战士">战士</span></td><td>2</td><td>2</td><td>2</td><td>9</td></tr>
+      <tr><td><span class="job j-坦克">坦克</span></td><td>1</td><td>1</td><td>1</td><td>13</td></tr>
+      <tr><td><span class="job j-辅助">辅助</span></td><td>1</td><td>2</td><td>2</td><td>7</td></tr>
+    </table>
+    <p class="note">卡池里的卡想单独定职业，改 <code>B_JOB_OVERRIDE["卡id"] = "坦克"</code> 一行即可；想要专属技能就在 <code>B_CARDS</code> 里加一条。</p>
+  </section>
+
+  <section id="win">
+    <h2>七、胜负</h2>
+    <ul>
+      <li><b>水晶 0 血 → 立刻判负</b>，弹窗会显示「最后一击」是哪张卡打掉的。</li>
+      <li>防御塔 0 血只是<b>停火</b>、不算输，格子空出来可以走。</li>
+      <li>目前<b>没有回合上限、没有平局</b>：一直打到一方水晶倒下。</li>
+      <li>结算弹窗关掉后，双方都要重新点「准备好了」，房主再点「开始游戏」开下一局。</li>
+    </ul>
+    <p class="warn">规则改了要同步两处：引擎 <code>worker/src/index.js</code> 与这份页面的生成脚本 <code>_mkrules.cjs</code>（跑一次就重写本页）。</p>
+  </section>
+
+  <footer>卡牌对决 · 规则与卡牌 · 数值取自线上引擎</footer>
+</div>
+</body>
+</html>

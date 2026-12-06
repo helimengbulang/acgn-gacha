@@ -47,10 +47,11 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 .timer.low{color:#c0392b;animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
 /* 棋盘 */
-.boardArea{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start;margin-top:14px}
-@media(max-width:980px){.boardArea{grid-template-columns:1fr}}
+.boardArea{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start;margin-top:14px}
+@media(max-width:1080px){:root{--cell:clamp(22px,3.0vw,46px)}}
+@media(max-width:820px){.boardArea{grid-template-columns:1fr}.side{grid-column:1!important;grid-row:auto!important;width:auto!important}}
 .grid{display:grid;gap:3px;grid-template-columns:22px repeat(11,var(--cell));grid-template-rows:22px repeat(11,var(--cell));
-  background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px;width:max-content;margin:0 auto}
+  background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px;width:max-content;margin:0 auto;grid-column:1;grid-row:2}
 .lab{display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--ink2)}
 .cell{position:relative;border-radius:6px;background:#fffdf7;border:1px solid #eee3cb;display:flex;
   align-items:center;justify-content:center;cursor:default;transition:.1s;overflow:visible}
@@ -78,7 +79,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 .bar i{display:block;height:100%;background:#63d08a}
 .cry.r .bar i,.twr.r .bar i{background:#ffb08a}
 /* 侧栏 */
-.side{display:flex;flex-direction:column;gap:12px;min-width:270px}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0;width:320px;grid-column:2;grid-row:2}
 .panel h4{margin:0 0 8px;font-size:13px;letter-spacing:.4px}
 .who{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
 .who:last-child{border:0}
@@ -191,7 +192,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   .cell.zoneowner .zone{background:rgba(47,111,181,.12);border:1px dashed rgba(47,111,181,.30)}
   .cell.zoneowner .zone.r{background:rgba(192,57,43,.12);border:1px dashed rgba(192,57,43,.30)}
   .cell.fire{animation:cellFlash .5s ease-out}
-  #zoneHint{font-size:12px;color:#8a8374;margin:0 0 6px}
+  #zoneHint{font-size:12px;color:#8a8374;margin:0;grid-column:1 / -1;grid-row:1}
   /* patch108: 弹窗 / 聊天 / 准备 */
   .bigpop{position:fixed;inset:0;background:rgba(28,24,18,.46);display:none;align-items:center;justify-content:center;z-index:95}
   .bigpop.on{display:flex}

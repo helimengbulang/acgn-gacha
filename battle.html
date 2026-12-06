@@ -129,12 +129,12 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 
 /* patch92: 拥有的卡排前面 / 3 套卡组 / 卡面 + 技能 */
 .dcard{display:flex;gap:8px;align-items:flex-start}
-.dcard .art{width:46px;height:60px;border-radius:6px;object-fit:cover;background:#efede6;flex:none}
+.dcard .art{width:46px;height:60px;border-radius:6px;object-fit:cover;object-position:50% 0%;background:#efede6;flex:none}
 .dcard .tx{min-width:0;flex:1}
 .dcard .tx b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcard.lock .art{filter:grayscale(1);opacity:.62}
 .hcard{display:flex;gap:8px;align-items:center;text-align:left}
-.hcard .hart{width:40px;height:52px;border-radius:6px;object-fit:cover;background:#efede6;flex:none}
+.hcard .hart{width:40px;height:52px;border-radius:6px;object-fit:cover;object-position:50% 0%;background:#efede6;flex:none}
 .hcard .hx{min-width:0}
 .presets{margin-top:12px;border-top:1px dashed #eee4cd;padding-top:10px}
 .presetrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
@@ -145,7 +145,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 .pslot button{padding:4px 10px;font-size:12px}
 #cardPop{position:fixed;right:18px;bottom:18px;width:252px;border:1px solid var(--line);border-radius:14px;
   background:#fffdf6;box-shadow:0 10px 34px rgba(60,45,20,.2);padding:10px;z-index:80;display:none}
-#cardPop img{width:100%;height:196px;object-fit:cover;border-radius:10px;background:#efede6;display:block}
+#cardPop img{width:100%;height:196px;object-fit:cover;object-position:50% 0%;border-radius:10px;background:#efede6;display:block}
 #cardPop .n{font-weight:800;font-size:15px;margin:8px 0 2px}
 #cardPop .m{font-size:12px;color:var(--ink2);line-height:1.5}
 #cardPop .sk{margin-top:6px;font-size:12px;color:#8a6a12;background:#fff6d8;border-radius:8px;padding:6px 8px;line-height:1.5}

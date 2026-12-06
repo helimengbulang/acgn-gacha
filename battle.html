@@ -953,7 +953,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     $("#cRed").textContent = cr ? cr.hp+"/"+cr.max : "-";
     $("#gStatus").textContent = st.over ? ("结束 · "+(st.winner==="blue"?"蓝方赢":(st.winner==="red"?"红方赢":"平"))) :
       (R.status==="wait" ? "等对手加入" : (myTurn() ? "该你走" : "等对方走"));
-    renderPhase(st); renderChat();          /* patch116: 先渲染对局栏/阶段/聊天 */
+        renderPhase(st); renderChat(); fitSide();   /* patch122: 右栏限高到一屏，聊天贴底 */
     try { renderGrid(); } catch (e) {}
     try { renderHand(); } catch (e) {}
     try { renderLog(); } catch (e) {}
@@ -989,6 +989,15 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     window.__bpOk = onOk || null;
   }
   function esc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
+  function fitSide(){ /* patch122: 右栏高度按「视口 - 它自己在页面里的位置」算，聊天始终落在屏幕里 */
+    try{
+      var sd = document.querySelector(".side"); if (!sd) return;
+      var top = sd.getBoundingClientRect().top;
+      var h = Math.max(260, window.innerHeight - top - 14);
+      sd.style.maxHeight = h + "px";
+    }catch(e){}
+  }
+  window.addEventListener("resize", fitSide);
   function renderChat(){
     var box = $("#chat"); if (!box) return;
     var chat = (R.st && R.st.chat) || [];

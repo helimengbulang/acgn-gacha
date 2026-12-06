@@ -11,13 +11,13 @@
   --gold:#c9a227; --gold2:#f0dda2;
   --blue:#a9c9e8; --blue2:#7fb0dd; --blueInk:#1d4a74;
   --red:#efa99a; --red2:#e58b78; --redInk:#8b2c1e;
-  --cell: clamp(24px, 4.1vw, 52px);
+  --cell: clamp(28px, 4.7vw, 64px);
 }
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.5 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);
   background:radial-gradient(1200px 600px at 50% -10%, #fff8e6 0%, #f6efe0 45%, #efe6d4 100%);min-height:100vh}
 a{color:var(--blueInk)}
-.wrap{max-width:1180px;margin:0 auto;padding:16px 18px 40px}
+.wrap{max-width:1340px;margin:0 auto;padding:16px 18px 40px}
 h1{font-size:19px;margin:0 0 2px;letter-spacing:.5px}
 .sub{color:var(--ink2);font-size:12px;margin-bottom:14px}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 0 #e9dfc9,0 10px 24px rgba(120,100,60,.08);padding:14px}
@@ -53,21 +53,23 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px;width:max-content;margin:0 auto}
 .lab{display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--ink2)}
 .cell{position:relative;border-radius:6px;background:#fffdf7;border:1px solid #eee3cb;display:flex;
-  align-items:center;justify-content:center;cursor:default;transition:.1s;overflow:hidden}
+  align-items:center;justify-content:center;cursor:default;transition:.1s;overflow:visible}
 .cell.z1{background:#eaf2fb}.cell.z2{background:#fdf0ec}.cell.mid{background:#fff7e2}
 .cell.sel{outline:3px solid var(--gold);outline-offset:-3px}
 .cell.tgt{cursor:pointer;box-shadow:inset 0 0 0 2px rgba(201,162,39,.75)}
 .cell.tgt:hover{background:#fff3cf}
-.unit{width:92%;height:92%;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:1px;font-size:9px;line-height:1.05;text-align:center;padding:1px;cursor:pointer;position:relative}
-.unit.b{background:linear-gradient(180deg,#dcebFb,#a9c9e8);border:1px solid #6f9dcc;color:#123a5e}
-.unit.r{background:linear-gradient(180deg,#ffe4dc,#efa99a);border:1px solid #cf7f6b;color:#6d1f12}
-.unit .nm{font-weight:700;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.unit .hpbar{position:absolute;left:2px;right:2px;bottom:2px;height:3px;background:rgba(0,0,0,.18);border-radius:2px;overflow:hidden}
-.unit .hpbar i{display:block;height:100%;background:#4fae6a}
-.unit.r .hpbar i{background:#e0663f}
-.unit.done{filter:grayscale(.45);opacity:.72}
-.unit.sel{outline:3px solid #c9a227;outline-offset:-3px}
+.unit{position:relative;width:100%;height:100%;border-radius:7px;overflow:hidden;cursor:pointer;
+  background:#efede6;font-size:9px;line-height:1.05}
+.unit.b{box-shadow:inset 0 0 0 2px #7fb0dd}
+.unit.r{box-shadow:inset 0 0 0 2px #e58b78}
+.unit .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0%;pointer-events:none}
+.unit .hp{position:absolute;right:3px;bottom:2px;font-size:11px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 4px rgba(0,0,0,.7);pointer-events:none}
+.unit .hpbar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(0,0,0,.4);overflow:hidden}
+.unit .hpbar i{display:block;height:100%;background:#6fdc8c}
+.unit.r .hpbar i{background:#ff9a7a}
+.unit.done{filter:grayscale(1) brightness(.82);opacity:.92}
+.unit.sel{outline:3px solid #c9a227;outline-offset:-3px;z-index:3}
 .cry,.twr{width:80%;height:80%;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
 .gem{width:100%;height:78%}
 .bar{width:82%;height:3px;background:rgba(0,0,0,.22);border-radius:2px;overflow:hidden}
@@ -151,6 +153,24 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 #cardPop .sk{margin-top:6px;font-size:12px;color:#8a6a12;background:#fff6d8;border-radius:8px;padding:6px 8px;line-height:1.5}
 #cardPop .x{position:absolute;top:4px;right:6px;border:0;background:rgba(255,255,255,.86);border-radius:999px;
   width:22px;height:22px;line-height:1;font-size:15px;cursor:pointer;color:#6b6355}
+
+/* patch97: 音效 + 特效 */
+@keyframes popIn{0%{transform:scale(.45);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+.unit.spawn{animation:popIn .3s cubic-bezier(.2,1.4,.5,1)}
+@keyframes hitShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-4px,1px)}45%{transform:translate(4px,-2px)}70%{transform:translate(-2px,1px)}}
+.unit.hit{animation:hitShake .3s ease-in-out}
+@keyframes dmgFly{0%{transform:translate(-50%,2px) scale(.8);opacity:0}25%{transform:translate(-50%,-2px) scale(1.15);opacity:1}100%{transform:translate(-50%,-30px) scale(1);opacity:0}}
+.dmgfly{position:absolute;left:50%;top:0;transform:translateX(-50%);font-size:14px;font-weight:900;color:#e2331f;
+  text-shadow:0 1px 0 #fff,0 0 5px #fff,0 1px 3px rgba(0,0,0,.35);pointer-events:none;z-index:6;animation:dmgFly 1s ease-out forwards}
+.dmgfly.heal{color:#1f9e4a}
+@keyframes cellFlash{0%{background:#fff0a8;box-shadow:inset 0 0 0 2px #e8c94a}100%{background:transparent;box-shadow:none}}
+.cell.flash{animation:cellFlash .55s ease-out}
+@keyframes ringOut{0%{transform:scale(.55);opacity:.95}100%{transform:scale(1.7);opacity:0}}
+.skillfx{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:50%;border:3px solid #f0c94a;
+  pointer-events:none;z-index:5;animation:ringOut .65s ease-out forwards}
+@keyframes boardShake{0%,100%{transform:translate(0,0)}25%{transform:translate(3px,-2px)}55%{transform:translate(-3px,2px)}80%{transform:translate(2px,1px)}}
+.grid.shake{animation:boardShake .26s ease-in-out}
+#sndBtn{padding:5px 10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -217,6 +237,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
         <span class="pill">房号 <b id="gCode" class="mono">----</b></span>
         <span class="pill" id="gStatus">等待对手</span>
         <button id="copyBtn">复制邀请链接</button>
+        <button id="sndBtn" title="开 / 关音效">音效 开</button>
         <button id="leaveBtn" class="danger">离开</button>
       </div>
       <div class="row">
@@ -605,10 +626,12 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   function unitEl(u){
     var d = document.createElement("div");
     d.className = "unit " + (u.side==="blue"?"b":"r") + (u.acted?" done":"") + (UI.mode==="unit"&&UI.uid===u.uid?" sel":"");
-    var def = CARDS[u.key] || DECK.byId[u.card] || {};
-    d.innerHTML = '<div class="nm">'+ (u.name||def.name||u.card) +'</div>'+
-      '<div>'+u.hp+'/'+u.hpMax+'</div>'+
-      '<div class="hpbar"><i style="width:'+Math.max(0,Math.round(u.hp/u.hpMax*100))+'%"></i></div>';
+    d.dataset.uid = u.uid;
+    d.title = u.name || "";
+    var pct = Math.max(0, Math.round(u.hp/Math.max(1,u.hpMax)*100));
+    d.innerHTML = '<img class="pic" loading="lazy" src="'+artSmall(u.card)+'" alt="">'+
+      '<div class="hp">'+u.hp+'</div>'+
+      '<div class="hpbar"><i style="width:'+pct+'%"></i></div>';
     d.addEventListener("click", function(ev){ ev.stopPropagation(); showCard(u.card); onUnitClick(u); });
     return d;
   }
@@ -651,8 +674,124 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   }
   function myTurn(){ return R.st && R.mySide && R.st.turn===R.mySide && !R.st.over; }
 
+  /* ---------- 音效（WebAudio，无外链） ---------- */
+  var SFX = (function(){
+    var ac = null, muted = false;
+    try { muted = localStorage.getItem("acgnBattle.mute") === "1"; } catch(e){}
+    function ctx(){
+      if (!ac){ try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ ac = null; } }
+      if (ac && ac.state === "suspended") { try { ac.resume(); } catch(e){} }
+      return ac;
+    }
+    function tone(f0, f1, dur, type, vol){
+      if (muted) return; var c = ctx(); if (!c) return;
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(f0, c.currentTime);
+      if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), c.currentTime + dur);
+      g.gain.setValueAtTime(0.0001, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(vol || 0.12, c.currentTime + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(); o.stop(c.currentTime + dur + 0.02);
+    }
+    function noise(dur, vol){
+      if (muted) return; var c = ctx(); if (!c) return;
+      var n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+      for (var i=0;i<n;i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/n, 2.2);
+      var src = c.createBufferSource(), g = c.createGain();
+      src.buffer = buf; g.gain.value = vol || 0.14;
+      src.connect(g); g.connect(c.destination); src.start();
+    }
+    return {
+      place:  function(){ tone(520, 780, 0.10, "triangle", 0.13); },
+      move:   function(){ tone(430, 560, 0.09, "sine", 0.10); },
+      hit:    function(){ noise(0.16, 0.15); tone(190, 90, 0.16, "square", 0.08); },
+      skill:  function(){ tone(660, 990, 0.16, "sine", 0.12); tone(990, 1320, 0.18, "triangle", 0.08); },
+      death:  function(){ tone(330, 90, 0.34, "sawtooth", 0.10); },
+      turn:   function(){ tone(600, 600, 0.07, "sine", 0.09); setTimeout(function(){ tone(880, 880, 0.09, "sine", 0.09); }, 90); },
+      win:    function(){ [660,880,1180].forEach(function(f,i){ setTimeout(function(){ tone(f, f, 0.2, "triangle", 0.11); }, i*130); }); },
+      mute:   function(v){ muted = !!v; try { localStorage.setItem("acgnBattle.mute", muted ? "1" : "0"); } catch(e){} return muted; },
+      isMuted:function(){ return muted; }
+    };
+  })();
+
+  /* ---------- 特效 ---------- */
+  function cellOf(code){ return document.querySelector('.cell[data-code="'+code+'"]'); }
+  function floatText(el, txt, cls){
+    if (!el) return;
+    var d = document.createElement("div");
+    d.className = "dmgfly" + (cls ? " " + cls : "");
+    d.textContent = txt;
+    el.appendChild(d);
+    setTimeout(function(){ if (d.parentNode) d.parentNode.removeChild(d); }, 1050);
+  }
+  function ring(cell){
+    if (!cell) return;
+    var d = document.createElement("div"); d.className = "skillfx";
+    cell.appendChild(d); setTimeout(function(){ if (d.parentNode) d.parentNode.removeChild(d); }, 700);
+  }
+  function shakeBoard(){ var g = $("#grid"); if (!g) return; g.classList.remove("shake"); void g.offsetWidth; g.classList.add("shake"); }
+
+  /* ---------- 盘面快照：用来推「谁掉了血 / 谁上场 / 谁死了」 ---------- */
+  function snapshotBoard(){
+    var st = R.st; if (!st) return null;
+    var hp = {}, pos = {}, logLen = (st.log||[]).length;
+    (st.units||[]).forEach(function(u){ hp[u.uid] = u.hp; pos[u.uid] = COLS.charAt(u.x)+u.y; });
+    return { hp: hp, pos: pos, logLen: logLen, turn: st.turn, round: st.round };
+  }
+  function afterRender(prev){
+    var st = R.st; if (!st) return;
+    var cur = snapshotBoard(); if (!cur) return;
+    var logs = st.log || [];
+    var fresh = prev ? logs.slice(prev.logLen) : [];
+    var freshTxt = fresh.map(function(x){ return x.text || ""; }).join(" | ");
+
+    if (prev){
+      // 新上场
+      Object.keys(cur.hp).forEach(function(uid){
+        if (!(uid in prev.hp)){
+          var el = document.querySelector('.unit[data-uid="'+uid+'"]');
+          if (el) el.classList.add("spawn");
+        }
+      });
+      // 掉血 / 回血
+      var anyHit = false, anyDeath = false;
+      Object.keys(cur.hp).forEach(function(uid){
+        if (!(uid in prev.hp)) return;
+        var diff = cur.hp[uid] - prev.hp[uid];
+        if (!diff) return;
+        var el = document.querySelector('.unit[data-uid="'+uid+'"]');
+        if (!el){ anyDeath = true; return; }
+        el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit");
+        floatText(el.parentNode, (diff > 0 ? "+" : "") + diff, diff > 0 ? "heal" : "");
+        anyHit = true;
+        setTimeout(function(){ el.classList.remove("hit"); }, 340);
+      });
+      // 阵亡
+      var alive = Object.keys(cur.hp);
+      Object.keys(prev.hp).forEach(function(uid){
+        if (alive.indexOf(uid) < 0){ anyDeath = true; var c = cellOf(prev.pos[uid]); if (c){ c.classList.add("flash"); setTimeout(function(){ c.classList.remove("flash"); }, 600); } }
+      });
+      if (anyDeath) SFX.death(); else if (anyHit) SFX.hit();
+
+      // 技能 / 攻击 / 移动 / 回合，按战报文字判断
+      if (freshTxt){
+        if (/技能/.test(freshTxt)) { SFX.skill(); var sel = document.querySelector(".cell.sel") || null; ring(sel); }
+        else if (/攻击/.test(freshTxt)) { shakeBoard(); if (!anyHit) SFX.hit(); }
+        else if (/移动/.test(freshTxt)) SFX.move();
+        else if (/上场/.test(freshTxt)) SFX.place();
+      }
+      if ((cur.turn !== prev.turn || cur.round !== prev.round) && !st.over) SFX.turn();
+      if (st.over && st.winner && (R.mySide === st.winner)) SFX.win();
+    }
+    // 音效按钮文案
+    var b = $("#sndBtn"); if (b) b.textContent = SFX.isMuted() ? "音效 关" : "音效 开";
+  }
+
   function render(){
     var st = R.st; if(!st) return;
+    var _prev = snapshotBoard();
     $("#gRound").textContent = st.round;
     $("#gTurn").textContent = st.turn==="blue" ? "蓝方" : "红方";
     var sta = st.stamina || {};
@@ -672,6 +811,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     $("#gStatus").textContent = st.over ? ("结束 · "+(st.winner==="blue"?"蓝方赢":(st.winner==="red"?"红方赢":"平"))) :
       (R.status==="wait" ? "等对手加入" : (myTurn() ? "该你走" : "等对方走"));
     renderGrid(); renderHand(); renderLog(); updateOps();
+    afterRender(_prev);
   }
   function renderLog(){
     var box = $("#log"); if(!box) return;
@@ -726,6 +866,12 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   $("#mkRed").addEventListener("click", function(){ createRoom("red"); });
   $("#joinBtn").addEventListener("click", function(){ joinRoom($("#joinCode").value); });
   $("#lsBtn").addEventListener("click", listRooms);
+  $("#sndBtn").addEventListener("click", function(){
+    var m = SFX.mute(!SFX.isMuted());
+    $("#sndBtn").textContent = m ? "音效 关" : "音效 开";
+    if (!m) SFX.place();
+    toast(m ? "音效已关闭" : "音效已开启");
+  });
   $("#copyBtn").addEventListener("click", function(){
     var url = location.origin + location.pathname + "?room=" + encodeURIComponent(R.code);
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function(){ toast("邀请链接已复制"); },

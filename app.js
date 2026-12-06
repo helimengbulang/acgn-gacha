@@ -876,7 +876,6 @@
     const on = loggedIn();
     $("#qnum").textContent = on ? S.quota : "—";
     $("#qfill").style.width = (on ? Math.max(0, Math.min(100, (S.quota / MAXQ) * 100)) : 0) + "%";
-    paintBuy();
     $("#draw1").disabled = S.quota < 1;
     $("#draw10").disabled = S.quota < 10;
     $("#draw100").disabled = S.quota < 100;
@@ -898,50 +897,162 @@
   $("#draw10").addEventListener("click", () => doPull(10));
   $("#draw100").addEventListener("click", () => doPull(100));
   if ($("#draw1000")) $("#draw1000").addEventListener("click", () => doPull(1000));
-  /* 碎片换抽：数量可选，服务端按 n 一次结算 */
-  function buyCount() {
-    const el = $("#buyN");
+  /* ---------- 市场（patch137）：抽数当货币，碎片买卖 ---------- */
+  const MKT = { price: 1, open: false, sess: null, next: 0, hist: [], timer: 0, tick: 0, busy: false };
+  const MKT_WIN = [[12, 16], [17, 20], [21, 23]];
+  const MKT_BJ = 8 * 3600 * 1000;
+
+  function mktNum(el) {
     let n = Math.floor(Number(el && el.value) || 1);
     if (!isFinite(n) || n < 1) n = 1;
     return Math.min(n, 100000);
   }
-  function paintBuy() {
-    const b = $("#buy"), nEl = $("#buyN");
-    const n = buyCount();
-    const have = Math.max(0, Math.floor(Number(S.frags) || 0));
-    if (b) {
-      b.textContent = n + " 碎片换 " + n + " 抽";
-      b.disabled = have < n;
-    }
-    if (nEl && String(nEl.value) !== String(n)) nEl.value = n;
+  function mktFmt(v) {
+    v = Number(v) || 1;
+    if (v >= 1000) return Math.round(v).toLocaleString();
+    if (v >= 10) return String(Math.round(v * 10) / 10);
+    return String(Math.round(v * 100) / 100);
   }
-
-  $("#buy").addEventListener("click", async () => {
-    if (!needLogin("碎片换抽")) return;
-    const n = buyCount();
-    const have = Math.max(0, Math.floor(Number(S.frags) || 0));
-    if (have < n) { toast("碎片不够：现在 " + have + "，需要 " + n); return; }
-    if (loggedIn()) {
-      const btn = $("#buy");
-      const old = btn ? btn.textContent : "";
-      if (btn) { btn.disabled = true; btn.textContent = "兑换中…"; }
-      try {
-        const r = await api("/api/buy", { n }, 30000);
-        applyLevel(r.stats); renderStat(); paintBuy();
-        toast("碎片 -" + n + "，可抽 +" + n);
-      } catch (e) { toast("换不了：" + errText(e)); }
-      finally { if (btn && old) btn.textContent = old; paintBuy(); }
-      return;
+  function mktClock() {
+    const d = new Date(Date.now() + MKT_BJ);
+    const p = x => String(x).padStart(2, "0");
+    return p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds());
+  }
+  function mktNextWin(ms) {
+    const d = new Date(ms + MKT_BJ);
+    const ds = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - MKT_BJ;
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < MKT_WIN.length; i++) {
+        const st = ds + k * 86400000 + MKT_WIN[i][0] * 3600000;
+        if (st > ms) return st;
+      }
     }
-    S.frags -= n; S.quota += n; save(); renderStat(); paintBuy();
-    toast("碎片 -" + n + "，可抽 +" + n);
+    return 0;
+  }
+  function mktPaintTips() {
+    const p = MKT.price;
+    const bn = mktNum($("#mktBuyN")), sn = mktNum($("#mktSellN"));
+    if ($("#mktBuyTip")) $("#mktBuyTip").textContent = "花费 " + Math.max(1, Math.round(bn * p)).toLocaleString() + " 碎片";
+    if ($("#mktSellTip")) $("#mktSellTip").textContent = "可得 " + Math.max(1, Math.floor(sn * p)).toLocaleString() + " 碎片";
+    const on = MKT.open && loggedIn();
+    if ($("#mktBuy")) $("#mktBuy").disabled = !on;
+    if ($("#mktSell")) $("#mktSell").disabled = !on;
+  }
+  function mktPaintHead() {
+    if ($("#mktTime")) $("#mktTime").textContent = mktClock();
+    if ($("#mktPrice")) $("#mktPrice").textContent = mktFmt(MKT.price);
+    let st = "休市", sub = "";
+    if (MKT.open && MKT.sess) {
+      const names = ["午市", "晚市", "夜市"];
+      st = names[MKT.sess.i] || "开市";
+      const left = Math.max(0, MKT.sess.end - Date.now());
+      sub = "还有 " + Math.floor(left / 60000) + " 分 " + String(Math.floor((left % 60000) / 1000)).padStart(2, "0") + " 秒收市";
+    } else {
+      const nx = MKT.next || mktNextWin(Date.now());
+      if (nx) {
+        const left = Math.max(0, nx - Date.now());
+        const hh = Math.floor(left / 3600000), mm = Math.floor((left % 3600000) / 60000);
+        sub = hh > 0 ? "下一场 " + hh + " 小时 " + mm + " 分后开市" : "下一场 " + mm + " 分后开市";
+      }
+    }
+    if ($("#mktState")) $("#mktState").textContent = st;
+    if ($("#mktSub")) $("#mktSub").textContent = sub;
+  }
+  function mktChart() {
+    const cv = $("#mktChart");
+    if (!cv || !cv.getContext) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(320, cv.clientWidth || 900), h = 280;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    const g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const pad = { l: 62, r: 16, t: 16, b: 24 };
+    let pts = (MKT.hist || []).slice(-120).map(p => [Number(p[0]) || 0, Math.max(0.01, Number(p[1]) || 1)]);
+    if (!pts.length) pts = [[Date.now(), Math.max(0.01, MKT.price)]];
+    let lo = Math.min.apply(null, pts.map(p => p[1]));
+    let hi = Math.max.apply(null, pts.map(p => p[1]));
+    if (!(hi > lo)) { lo = lo / 1.7; hi = hi * 1.7; }
+    const lx = v => Math.log(Math.max(0.01, v));
+    const y0 = lx(lo), yr = (lx(hi) - y0) || 1;
+    const X = i => pad.l + (w - pad.l - pad.r) * (pts.length === 1 ? 1 : i / (pts.length - 1));
+    const Y = v => pad.t + (h - pad.t - pad.b) * (1 - (lx(v) - y0) / yr);
+    g.font = "12px system-ui,-apple-system,Segoe UI,sans-serif";
+    g.strokeStyle = "rgba(120,110,90,.18)";
+    g.fillStyle = "#8b8172";
+    for (let i = 0; i <= 4; i++) {
+      const v = Math.exp(y0 + yr * (i / 4));
+      const y = Y(v);
+      g.beginPath(); g.moveTo(pad.l, y); g.lineTo(w - pad.r, y); g.stroke();
+      g.fillText(mktFmt(v), 6, y + 4);
+    }
+    g.beginPath();
+    pts.forEach((p, i) => { const x = X(i), y = Y(p[1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+    g.strokeStyle = "#c9a227"; g.lineWidth = 2.4; g.lineJoin = "round"; g.stroke();
+    g.lineTo(X(pts.length - 1), h - pad.b); g.lineTo(X(0), h - pad.b); g.closePath();
+    const grd = g.createLinearGradient(0, pad.t, 0, h - pad.b);
+    grd.addColorStop(0, "rgba(201,162,39,.30)"); grd.addColorStop(1, "rgba(201,162,39,0)");
+    g.fillStyle = grd; g.fill();
+    const lx2 = X(pts.length - 1), ly2 = Y(pts[pts.length - 1][1]);
+    g.beginPath(); g.arc(lx2, ly2, 4.5, 0, Math.PI * 2); g.fillStyle = "#c9a227"; g.fill();
+  }
+  async function mktLoad(quiet) {
+    try {
+      const j = await api("/api/market", null, 12000);
+      MKT.price = Number(j.price) || 1;
+      MKT.open = !!j.open;
+      MKT.sess = j.sess || null;
+      MKT.hist = j.hist || [];
+      MKT.next = j.sess && j.sess.start > Date.now() ? j.sess.start : 0;
+    } catch (e) {
+      if (!quiet) toast("行情拉不到：" + errText(e));
+    }
+    mktPaintHead(); mktPaintTips(); mktChart();
+  }
+  function mktEnter() {
+    if (!MKT.timer) {
+      MKT.timer = setInterval(() => {
+        mktPaintHead();
+        MKT.tick += 1;
+        if (MKT.tick % 15 === 0) mktLoad(true);
+      }, 1000);
+    }
+    mktLoad(true);
+  }
+  async function mktTrade(side) {
+    if (!needLogin(side === "buy" ? "买入抽数" : "卖出抽数")) return;
+    if (MKT.busy) return;
+    const n = mktNum($(side === "buy" ? "#mktBuyN" : "#mktSellN"));
+    const btn = $(side === "buy" ? "#mktBuy" : "#mktSell");
+    const old = btn ? btn.textContent : "";
+    MKT.busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "挂单中…"; }
+    try {
+      const r = await api("/api/market/" + side, { n: n }, 20000);
+      if (r.stats) applyLevel(r.stats);
+      renderStat();
+      if (side === "buy") toast("买入 " + r.n + " 抽，碎片 -" + r.cost);
+      else toast("卖出 " + r.n + " 抽，碎片 +" + r.gain);
+      await mktLoad(true);
+    } catch (e) {
+      toast((side === "buy" ? "买不了：" : "卖不了：") + errText(e));
+    } finally {
+      MKT.busy = false;
+      if (btn) btn.textContent = old;
+      mktPaintTips();
+    }
+  }
+  if ($("#mktBuy")) $("#mktBuy").addEventListener("click", () => mktTrade("buy"));
+  if ($("#mktSell")) $("#mktSell").addEventListener("click", () => mktTrade("sell"));
+  if ($("#mktBuyN")) $("#mktBuyN").addEventListener("input", mktPaintTips);
+  if ($("#mktSellN")) $("#mktSellN").addEventListener("input", mktPaintTips);
+  window.addEventListener("resize", () => {
+    const v = $("#view-market");
+    if (v && v.classList.contains("on")) mktChart();
   });
-  if ($("#buyN")) $("#buyN").addEventListener("input", paintBuy);
-  if ($("#buyAll")) $("#buyAll").addEventListener("click", () => {
-    const el = $("#buyN");
-    if (el) el.value = String(Math.max(1, Math.floor(Number(S.frags) || 0)));
-    paintBuy();
-  });
+
   $("#mute").addEventListener("click", () => {
     muted = !muted; S.muted = muted; save();
     $("#mute").classList.toggle("off", muted);
@@ -1462,6 +1573,7 @@
     $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
     $$(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
     if (v === "board") renderBoard();
+    if (v === "market") mktEnter();
     if (v === "draw") renderStat();
     paintDexOther();
     if (v === "dex") { renderDex(); if (ACCT.token) refreshMe(); }

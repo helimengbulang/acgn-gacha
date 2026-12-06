@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=116">
+<link rel="stylesheet" href="style.css?v=117">
 </head>
 <body>
 
@@ -24,6 +24,7 @@
     <button class="tab on" data-view="draw">抽卡</button>
     <button class="tab" data-view="dex">图鉴</button>
     <button class="tab" data-view="board" hidden>榜单</button>
+    <button class="tab" data-view="market">市场</button>
     <a class="tab bat" href="battle.html" title="用你自己的 SSR 卡，和别的玩家开一局">对战</a>
   </nav>
   <div class="stat">
@@ -54,9 +55,6 @@
       <button id="draw10" class="btn alt">抽 10 次</button>
       <button id="draw100" class="btn alt">抽 100 次</button>
       <button id="draw1000" class="btn alt">抽 1000 次</button>
-      <button id="buy" class="btn ghost">1 碎片换 1 抽</button>
-      <input id="buyN" class="numbuy" type="number" min="1" step="1" value="1" title="要换几次">
-      <button id="buyAll" class="mini" title="用掉全部碎片">全部</button>
       <button id="redeemBtn" class="btn ghost">接收赠卡</button>
     </div>
 
@@ -245,6 +243,36 @@
     </div>
   </section>
 
+  <!-- 市场（patch137：抽数当货币，碎片买卖） -->
+  <section id="view-market" class="view">
+    <div class="mkt-card">
+      <div class="mkt-head">
+        <div class="mkt-left">
+          <div class="mkt-clock" id="mktTime">--:--:--</div>
+          <div class="mkt-state" id="mktState">休市中</div>
+        </div>
+        <div class="mkt-right">
+          <div class="mkt-price"><b id="mktPrice">1</b><span>碎片 / 抽</span></div>
+          <div class="mkt-sub" id="mktSub"></div>
+        </div>
+      </div>
+      <div class="mkt-cv"><canvas id="mktChart" width="1080" height="280"></canvas></div>
+      <div class="mkt-hours">午市 12:00–16:00　·　晚市 17:00–20:00　·　夜市 21:00–23:00（北京时间）</div>
+      <div class="mkt-trade">
+        <div class="mkt-side">
+          <input id="mktBuyN" class="mkt-num" type="number" min="1" step="1" value="1" title="买多少抽">
+          <button id="mktBuy" class="btn" type="button">买入抽数</button>
+          <span class="hint" id="mktBuyTip">花费 1 碎片</span>
+        </div>
+        <div class="mkt-side">
+          <input id="mktSellN" class="mkt-num" type="number" min="1" step="1" value="1" title="卖多少抽">
+          <button id="mktSell" class="btn ghost" type="button">卖出抽数</button>
+          <span class="hint" id="mktSellTip">可得 1 碎片</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
 </main>
 
 <div id="stage" hidden>
@@ -273,7 +301,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=116"></script>
+<script src="boot.js?v=117"></script>
 <a id="rulesLink" href="rules.html" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;border:1px solid #d9c48a;background:#fffdf7;color:#8a6d16;font:600 13.5px/1 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(120,95,20,.16)">📖 规则 · 卡牌</a>
 <!-- patch131: 进页面公告 -->
 <style>

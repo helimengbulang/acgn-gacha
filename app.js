@@ -700,7 +700,7 @@
       }
       fb.disabled = true;
       try {
-        const r = await api("/api/scrap", { cards: [card.id] }, 15000);
+        const r = await api("/api/scrap", { cards: [card.id], mode: "one" }, 15000);
         drop1();
         if (r.frags != null) S.frags = Number(r.frags) || 0;
         if (r.stats) applyLevel(r.stats);

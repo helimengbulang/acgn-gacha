@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=109">
+<link rel="stylesheet" href="style.css?v=110">
 </head>
 <body>
 
@@ -14,12 +14,7 @@
   <div class="ld-box">
     <div class="ld-brand">ACGN <span>抽抽卡</span></div>
     <div class="ld-bar"><i id="ldfill"></i></div>
-    <div class="ld-row">
-      <span id="ldtext">正在加载卡池数据 0.0 / 21.1 MB · 第 1 / 10 块</span>
-      <b id="ldpct">0%</b>
-    </div>
-    <div class="ld-note">第一次打开要把 22 万张卡的资料下完，之后就有缓存了 · <a href="diag.html">网络自检</a> · <a href="?lite=1">手机精简版</a></div>
-    <button id="ldbtn" class="btn small" hidden>重试</button>
+    <button id="ldbtn" class="btn small" hidden>重新加载</button>
   </div>
 </div>
 
@@ -277,7 +272,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=109"></script>
+<script src="boot.js?v=110"></script>
 <a id="rulesLink" href="rules.html" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;border:1px solid #d9c48a;background:#fffdf7;color:#8a6d16;font:600 13.5px/1 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(120,95,20,.16)">📖 规则 · 卡牌</a>
 </body>
 </html>

@@ -457,14 +457,21 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var tier = isUr ? "UR" : (Number(c.tier) === 3 ? "SSR" : "普通卡");
     var stats = c.placeholder ? "数值待定（等你给）"
       : ((c.type || "?") + " · 伤 " + (c.dmg || 0) + " 移 " + (c.spd || 0) + " 距 " + (c.range || 0) + " 血 " + (c.hp || 0));
+    pop.dataset.cid = String(c.id);
     pop.innerHTML = '<button class="x" title="关掉">×</button>' +
-      '<img src="' + artBig(c.id) + '" alt="">' +
+      '<img src="' + artSmall(c.id) + '" alt="">' +
       '<div class="n">' + (c.name || id) + '</div>' +
       '<div class="m">' + tier + (c.work ? " · " + c.work : "") + (c.owned === false ? " · 还没抽到" : "") + '</div>' +
       '<div class="m">' + stats + '</div>' +
       (c.skill ? '<div class="sk">技能：' + c.skill + '</div>'
         : (c.placeholder ? '<div class="sk">技能还没定（等你给）</div>' : ""));
     pop.style.display = "block";
+    var img = pop.querySelector("img");
+    if (img) {
+      var big = new Image();
+      big.onload = function () { if (pop.dataset.cid === String(c.id) && img.isConnected) img.src = big.src; };
+      big.src = artBig(c.id);
+    }
     var img = pop.querySelector("img");
     img.addEventListener("error", function(){
       if (img.dataset.fb) return; img.dataset.fb = "1"; img.src = artSmall(c.id);

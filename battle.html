@@ -217,6 +217,21 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   .who .w.on{border-color:#d9b64b;background:#fff8e1;color:#8a6a12}
   .who .w.me{box-shadow:inset 0 0 0 2px rgba(217,182,75,.35)}
   .who .vs{color:#b3a892;font-size:12px}
+  /* patch124: 更明显的战斗特效 + 塔/水晶血量 */
+  .slashfx{position:absolute;inset:-6%;pointer-events:none;z-index:6;
+    background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%);
+    animation:slashGo .34s ease-out forwards;border-radius:8px}
+  @keyframes slashGo{0%{opacity:0;transform:scaleX(.4) rotate(-8deg)}30%{opacity:1}100%{opacity:0;transform:scaleX(1.15) rotate(6deg)}}
+  .shockfx{position:absolute;left:50%;top:50%;width:34%;height:34%;margin:-17% 0 0 -17%;border-radius:50%;
+    border:3px solid rgba(255,214,120,.9);box-shadow:0 0 18px rgba(255,196,80,.75);pointer-events:none;z-index:7;
+    animation:shockGo .62s ease-out forwards}
+  @keyframes shockGo{0%{opacity:.95;transform:scale(.4)}100%{opacity:0;transform:scale(3.4)}}
+  .sparkfx{position:absolute;inset:12%;pointer-events:none;z-index:6;border-radius:50%;
+    background:radial-gradient(circle,rgba(140,255,180,.95),rgba(90,220,140,.35) 45%,transparent 70%);
+    animation:sparkGo .6s ease-out forwards}
+  @keyframes sparkGo{0%{opacity:.9;transform:scale(.5)}100%{opacity:0;transform:scale(1.7)}}
+  .cry .hp,.twr .hp{position:absolute;right:1px;bottom:1px;font:800 11px/1 ui-sans-serif,system-ui;color:#8e1414;
+    text-shadow:0 0 2px #fff,0 0 3px #fff;z-index:5;pointer-events:none}
 </style>
 </head>
 <body>
@@ -755,6 +770,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var d = document.createElement("div");
     d.className = "cry " + (cr.side==="blue"?"b":"r") + (cr.side==="red"?" r":"");
     d.innerHTML = '<svg class="gem" viewBox="0 0 24 26"><polygon points="12,1.2 21.2,7.6 18.2,21.4 12,24.8 5.8,21.4 2.8,7.6" fill="'+(cr.side==="blue"?"#7fb6e8":"#f0907a")+'" stroke="'+(cr.side==="blue"?"#1d4a74":"#8b2c1e")+'" stroke-width="1.1"/></svg>'+
+      '<div class="hp">'+cr.hp+'</div>'+
       '<div class="bar"><i style="width:'+Math.max(0,cr.hp/cr.max*100)+'%"></i></div>';
     d.addEventListener("click", function(ev){ ev.stopPropagation(); onObjClick(cr.code, cr.side); });
     return d;
@@ -763,6 +779,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var d = document.createElement("div");
     d.className = "twr " + (tw.side==="blue"?"b":"r") + (tw.side==="red"?" r":"");
     d.innerHTML = '<svg class="gem" viewBox="0 0 24 26"><path d="M6 24h12v-2H6zM8 22V10h8v12zM7 10 12 4l5 6z" fill="'+(tw.side==="blue"?"#7fb6e8":"#e58b78")+'" stroke="'+(tw.side==="blue"?"#1d4a74":"#8b2c1e")+'" stroke-width="1.1"/></svg>'+
+      '<div class="hp">'+tw.hp+'</div>'+
       '<div class="bar"><i style="width:'+Math.max(0,tw.hp/tw.max*100)+'%"></i></div>';
     d.addEventListener("click", function(ev){ ev.stopPropagation(); onObjClick(tw.code, tw.side); });
     return d;
@@ -836,6 +853,12 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       skill:  function(){ tone(660, 990, 0.16, "sine", 0.12); tone(990, 1320, 0.18, "triangle", 0.08); },
       death:  function(){ tone(330, 90, 0.34, "sawtooth", 0.10); },
       turn:   function(){ tone(600, 600, 0.07, "sine", 0.09); setTimeout(function(){ tone(880, 880, 0.09, "sine", 0.09); }, 90); },
+      turnStart: function(){ [700,1050].forEach(function(f,i){ setTimeout(function(){ tone(f, f*1.06, 0.22, "sine", 0.16); }, i*150); }); },
+      heal:   function(){ tone(700, 1180, 0.20, "sine", 0.12); setTimeout(function(){ tone(1180, 1480, 0.14, "sine", 0.07); }, 90); },
+      slashSnd: function(){ noise(0.07, 0.10); tone(1300, 320, 0.11, "sawtooth", 0.07); },
+      boom:   function(){ noise(0.34, 0.20); tone(120, 46, 0.46, "square", 0.14); },
+      ready:  function(){ tone(520, 760, 0.10, "triangle", 0.11); setTimeout(function(){ tone(760, 980, 0.10, "triangle", 0.09); }, 90); },
+      chatIn: function(){ tone(980, 980, 0.07, "sine", 0.08); },
       win:    function(){ [660,880,1180].forEach(function(f,i){ setTimeout(function(){ tone(f, f, 0.2, "triangle", 0.11); }, i*130); }); },
       mute:   function(v){ muted = !!v; try { localStorage.setItem("acgnBattle.mute", muted ? "1" : "0"); } catch(e){} return muted; },
       isMuted:function(){ return muted; }
@@ -891,6 +914,8 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
         if (!el){ anyDeath = true; return; }
         el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit");
         floatText(el.parentNode, (diff > 0 ? "+" : "") + diff, diff > 0 ? "heal" : "");
+        if (diff < 0){ slashAt(el.parentNode); try { SFX.slashSnd(); } catch (e) {} }
+        else { sparkAt(el.parentNode); try { SFX.heal(); } catch (e) {} }
         anyHit = true;
         setTimeout(function(){ el.classList.remove("hit"); }, 340);
       });
@@ -914,18 +939,22 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
           setTimeout(function(){
             (f.cry ? SFX.crystal() : SFX.tower());
             var c = cellOf(f.code);
-            if (c){ ring(c); c.classList.remove("fire"); void c.offsetWidth; c.classList.add("fire");
+            if (c){ ring(c); shockAt(c); c.classList.remove("fire"); void c.offsetWidth; c.classList.add("fire");
               setTimeout(function(){ c.classList.remove("fire"); }, 520); }
           }, i * 110);
         });
       }
+      if (/摧毁/.test(freshTxt)){ try { SFX.boom(); } catch (e) {} shakeBoard(); }
       if (freshTxt){
         if (/技能/.test(freshTxt)) { SFX.skill(); var sel = document.querySelector(".cell.sel") || null; ring(sel); }
         else if (/攻击/.test(freshTxt)) { shakeBoard(); if (!anyHit) SFX.hit(); }
         else if (/移动/.test(freshTxt)) SFX.move();
         else if (/上场/.test(freshTxt)) SFX.place();
       }
-      if ((cur.turn !== prev.turn || cur.round !== prev.round) && !st.over) SFX.turn();
+      if ((cur.turn !== prev.turn || cur.round !== prev.round) && !st.over){
+        try { SFX.turnStart(); } catch (e) {}
+        if (cur.turn !== R.mySide){ UI.mode = ""; UI.card = ""; UI.uid = ""; }
+      }
       if (st.over && st.winner && (R.mySide === st.winner)) SFX.win();
     }
     // 音效按钮文案
@@ -1002,7 +1031,10 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var box = $("#chat"); if (!box) return;
     var chat = (R.st && R.st.chat) || [];
     if (chat.length === PHASE.chatLen) return;
+    var GREW = chat.length > (PHASE.chatLen || 0);
     PHASE.chatLen = chat.length;
+    if (GREW && PHASE.chatSeen) { try { SFX.chatIn(); } catch (e) {} }
+    PHASE.chatSeen = 1;
     if (!chat.length){ box.innerHTML = '<div class="hint">还没人说话 —— 打个招呼吧</div>'; return; }
     box.innerHTML = chat.slice(-40).map(function(m){
       var mine = m.side && m.side === R.mySide;
@@ -1055,7 +1087,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var st = R.st || {}, rdy = st.ready || {};
     var want = !rdy[R.mySide];
     var r = await api("/api/room/ready", { method:"POST", body: JSON.stringify({ code:R.code, ready: want }) });
-    if (r.status === 200 && r.j.st){ R.st = r.j.st; R.ver = r.j.st.ver; render(); try{ SFX.pick(); }catch(e){} }
+    if (r.status === 200 && r.j.st){ R.st = r.j.st; R.ver = r.j.st.ver; render(); try{ SFX.ready(); }catch(e){} }
     else toast((r.j && r.j.error) || "准备失败");
   }
   async function doStart(){
@@ -1106,25 +1138,37 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     if (!myTurn()){ if (isTgtUnit(u)) toast("还没到你"); return; }
     if (isMine(u)){ UI.mode="unit"; UI.uid=u.uid; UI.card=""; renderGrid(); renderHand(); updateOps(); return; }
     // 敌方：如果已选我方单位 → 攻击
-    if (UI.mode==="unit" && UI.uid){ act({ k:"attack", uid:UI.uid, target:u.uid }).then(function(ok){ if(ok) clearSel(); }); return; }
+    if (UI.mode==="unit" && UI.uid){ act({ k:"attack", uid:UI.uid, target:u.uid }).then(function(ok){ if(ok) keepSel(); }); return; }
     if (UI.mode==="skill" && UI.uid){ toast("技能目标要选友方或敌方卡，按提示来"); return; }
     toast("先点你场上的一张卡");
   }
   function onObjClick(code, side){
     if (!myTurn()) return toast("还没到你");
-    if (UI.mode==="unit" && UI.uid){ act({ k:"attack", uid:UI.uid, target:code }).then(function(ok){ if(ok) clearSel(); }); return; }
-    if (UI.mode==="skill" && UI.uid){ act({ k:"skill", uid:UI.uid, target:code }).then(function(ok){ if(ok) clearSel(); }); return; }
+    if (UI.mode==="unit" && UI.uid){ act({ k:"attack", uid:UI.uid, target:code }).then(function(ok){ if(ok) keepSel(); }); return; }
+    if (UI.mode==="skill" && UI.uid){ act({ k:"skill", uid:UI.uid, target:code }).then(function(ok){ if(ok) keepSel(); }); return; }
     toast(code+" · "+(side==="blue"?"蓝方":"红方"));
   }
   function onCellClick(ev){
     var code = ev.currentTarget.dataset.code;
     if (!myTurn()) { toast("还没到你"); return; }
     if (UI.mode==="place" || UI.mode==="unit" || UI.mode==="skill") SFX.target();
-    if (UI.mode==="place" && UI.card){ act({ k:"place", card:UI.card, code:code }).then(function(ok){ if(ok) clearSel(); }); return; }
-    if (UI.mode==="unit" && UI.uid){ act({ k:"move", uid:UI.uid, code:code }).then(function(ok){ if(ok) clearSel(); }); return; }
-    if (UI.mode==="skill" && UI.uid){ act({ k:"skill", uid:UI.uid, code:code }).then(function(ok){ if(ok) clearSel(); }); return; }
+    if (UI.mode==="place" && UI.card){ act({ k:"place", card:UI.card, code:code }).then(function(ok){ if(ok) keepSel(); }); return; }
+    if (UI.mode==="unit" && UI.uid){ act({ k:"move", uid:UI.uid, code:code }).then(function(ok){ if(ok) keepSel(); }); return; }
+    if (UI.mode==="skill" && UI.uid){ act({ k:"skill", uid:UI.uid, code:code }).then(function(ok){ if(ok) keepSel(); }); return; }
   }
   function clearSel(){ UI.mode=""; UI.card=""; UI.uid=""; renderGrid(); renderHand(); updateOps(); }
+  function unitOf(id){ var us=(R.st&&R.st.units)||[]; for (var i=0;i<us.length;i++) if (us[i].uid===id) return us[i]; return null; }
+  /* patch124: 放技能/攻击/移动之后不清选中 —— 只有换卡、换回合、阵亡、点取消才清 */
+  function keepSel(){
+    var u = unitOf(UI.uid);
+    if (!u){ clearSel(); return; }
+    UI.mode = "unit"; UI.card = ""; UI.uid = u.uid;
+    renderGrid(); renderHand(); updateOps();
+  }
+  function fxAt(el, cls, ms){ if (!el) return; var d = document.createElement("div"); d.className = cls; el.appendChild(d); setTimeout(function(){ if (d.parentNode) d.parentNode.removeChild(d); }, ms||600); }
+  function slashAt(el){ fxAt(el, "slashfx", 380); }
+  function shockAt(el){ fxAt(el, "shockfx", 640); }
+  function sparkAt(el){ fxAt(el, "sparkfx", 620); }
 
   /* ---------- 绑定 ---------- */
   $("#lgBtn").addEventListener("click", doLogin);
@@ -1188,7 +1232,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var def = CARDS[u.key] || DECK.byId[u.card] || {};
     if (["kurisu","azusa"].indexOf(u.key)>=0){ UI.mode="skill"; toast("点一名友方卡牌作为技能目标"); updateOps(); return; }
     if (u.key==="subaru"){ UI.mode="skill"; toast("先点敌方卡牌，再点它旁边的一格"); updateOps(); return; }
-    act({ k:"skill", uid:UI.uid }).then(function(ok){ if(ok) clearSel(); });
+    act({ k:"skill", uid:UI.uid }).then(function(ok){ if(ok) keepSel(); });
   });
 
   /* ---------- 启动 ---------- */

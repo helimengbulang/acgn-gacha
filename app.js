@@ -218,8 +218,8 @@
   let pulling = false;
   function drawBusy(on) {
     pulling = on;
-    const b1 = $("#draw1"), b10 = $("#draw10"), b100 = $("#draw100");
-    if (on) { if (b1) b1.disabled = true; if (b10) b10.disabled = true; if (b100) b100.disabled = true; }
+    const b1 = $("#draw1"), b10 = $("#draw10"), b100 = $("#draw100"), b1k = $("#draw1000");
+    if (on) { if (b1) b1.disabled = true; if (b10) b10.disabled = true; if (b100) b100.disabled = true; if (b1k) b1k.disabled = true; }
     else renderStat();
   }
   async function doPull(n) {
@@ -250,7 +250,7 @@
       let got = null;
       if (ACCT.token) {
         try {
-          const res = await api("/api/pull", { n }, 8000);
+          const res = await api("/api/pull", { n }, n >= 1000 ? 45000 : 8000);
           got = res.cards;
           applyLevel(res.stats);
           /* 本地图鉴已经按返回的卡自己更新了，把「服务器抽数」标成最新，
@@ -285,7 +285,7 @@
         const cnt = { N: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
         out.forEach(r => { cnt[r.card.tier] = (cnt[r.card.tier] || 0) + 1; });
         const show = out.filter(r => r.card.tier !== "N");
-        toast("100 抽：SSR " + cnt.SSR + " · SR " + cnt.SR + " · R " + cnt.R + " · N " + cnt.N + "（N 不翻牌）");
+        toast(n + " 抽：SSR " + cnt.SSR + " · SR " + cnt.SR + " · R " + cnt.R + " · N " + cnt.N + "（N 不翻牌）");
         if (show.length) stageStart(show);
         else { stage.list = show; stage.i = 0; stage.open = false; $("#stage").hidden = true; renderGrid(show); }
       } else {
@@ -880,6 +880,7 @@
     $("#draw1").disabled = S.quota < 1;
     $("#draw10").disabled = S.quota < 10;
     $("#draw100").disabled = S.quota < 100;
+    if ($("#draw1000")) $("#draw1000").disabled = S.quota < 1000;
     const lvEl = $("#statLv");
     if (lvEl) {
       lvEl.textContent = "LV" + (S.lv || 0);
@@ -896,6 +897,7 @@
   $("#draw1").addEventListener("click", () => doPull(1));
   $("#draw10").addEventListener("click", () => doPull(10));
   $("#draw100").addEventListener("click", () => doPull(100));
+  if ($("#draw1000")) $("#draw1000").addEventListener("click", () => doPull(1000));
   /* 碎片换抽：数量可选，服务端按 n 一次结算 */
   function buyCount() {
     const el = $("#buyN");

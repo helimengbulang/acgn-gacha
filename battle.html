@@ -192,6 +192,22 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   .cell.zoneowner .zone.r{background:rgba(192,57,43,.12);border:1px dashed rgba(192,57,43,.30)}
   .cell.fire{animation:cellFlash .5s ease-out}
   #zoneHint{font-size:12px;color:#8a8374;margin:0 0 6px}
+  /* patch108: 弹窗 / 聊天 / 准备 */
+  .bigpop{position:fixed;inset:0;background:rgba(28,24,18,.46);display:none;align-items:center;justify-content:center;z-index:95}
+  .bigpop.on{display:flex}
+  .bpbox{background:#fffdf7;border-radius:18px;padding:24px 26px 20px;min-width:300px;max-width:440px;text-align:center;box-shadow:0 20px 56px rgba(0,0,0,.28);border:1px solid #f0e6cd}
+  .bpttl{font-size:26px;font-weight:900;letter-spacing:2px;margin-bottom:12px;color:#3a3226}
+  .bpttl.win{color:#b8901c}
+  .bpttl.lose{color:#8b1a1a}
+  .bplast{margin:6px 0 12px}
+  .bplast img{width:132px;height:172px;object-fit:cover;object-position:50% 0%;border-radius:12px;border:2px solid #e7d9b4;display:block;margin:8px auto 6px}
+  .bplast b{font-size:16px}
+  .bphint{font-size:13px;color:#6b6253}
+  .chatbox{max-height:168px;overflow:auto;font-size:13px;line-height:1.6;padding:2px 2px 0}
+  .chatbox .cm{margin:3px 0;word-break:break-word}
+  .chatbox .cm b{color:#8a6d1f;margin-right:2px}
+  .chatbox .cm.me b{color:#2f6fb5}
+  #chatIn{flex:1;min-width:0}
 </style>
 </head>
 <body>
@@ -272,8 +288,11 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       <div class="row">
         <span class="pill">房号 <b id="gCode" class="mono">----</b></span>
         <span class="pill" id="gStatus">等待对手</span>
+        <span class="pill" id="gPhase">准备阶段</span>
         <button id="copyBtn">复制邀请链接</button>
         <button id="sndBtn" title="开 / 关音效">音效 开</button>
+        <button id="gReady" class="primary">准备好了</button>
+        <button id="gStart" style="display:none">开始游戏</button>
         <button id="leaveBtn" class="danger">离开</button>
       </div>
       <div class="row">
@@ -297,11 +316,10 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       <div id="zoneHint">淡色格子 = 防御塔 / 水晶的攻击范围（3×3，每回合开始各打 1 点）</div>
       <div class="grid" id="grid"></div>
       <div class="side">
-        <div class="card panel">
-          <h4>对阵</h4>
-          <div class="who"><span><span class="tag b">蓝</span> <b id="nBlue">—</b></span><span id="cBlue" class="mono">10/10</span></div>
-          <div class="who"><span><span class="tag r">红</span> <b id="nRed">—</b></span><span id="cRed" class="mono">10/10</span></div>
-          <div class="who"><span style="font-size:12px;color:var(--ink2)">我方身份</span><b id="mySide">—</b></div>
+        <div style="display:none">
+          <b id="nBlue">—</b><span id="cBlue">10/10</span>
+          <b id="nRed">—</b><span id="cRed">10/10</span>
+          <b id="mySide">—</b>
         </div>
         <div class="card panel">
           <h4>战报</h4>
@@ -317,11 +335,24 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
             <button id="cancelBtn">取消选择</button>
           </div>
         </div>
+        <div class="card panel">
+          <h4>聊天</h4>
+          <div class="chatbox" id="chat"></div>
+          <div class="row" style="margin-top:8px">
+            <input id="chatIn" maxlength="200" placeholder="说点什么…（Enter 发送）">
+            <button id="chatSend">发送</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="foot">服务端判定：每做一个动作（上牌 / 移动 / 攻击 / 技能）都重新给 20 秒；20 秒没动自动交给对方</div>
   </div>
 </div>
+<div id="bigPop" class="bigpop"><div class="bpbox">
+  <div class="bpttl" id="bpTtl">游戏已开始</div>
+  <div id="bpBody"></div>
+  <button id="bpOk" class="primary" style="margin-top:14px">知道了</button>
+</div></div>
 <div id="cardPop"></div>
 <div id="toast"></div>
 
@@ -913,7 +944,98 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       (R.status==="wait" ? "等对手加入" : (myTurn() ? "该你走" : "等对方走"));
     renderGrid(); renderHand(); renderLog(); updateOps();
     afterRender(_prev);
+    renderPhase(st); renderChat();
+    var ph = st.phase || (st.sides ? "play" : "ready");
+    if (PHASE.phase === "ready" && ph === "play" && !PHASE.over){
+      sndStart();
+      bigPop("游戏已开始", '<div class="bphint">' + esc(st.blueName || "蓝方") + ' vs ' + esc(st.redName || "红方") + ' · 每次行动 20 秒</div>', "", null);
+    }
+    if (!PHASE.over && st.over && st.winner){
+      var last = st.lastHit || null;
+      var win = st.winner === R.mySide;
+      var h = "";
+      if (last && last.card){
+        h += '<div class="bplast">最后一击 <b>' + esc(last.name || "") + '</b>' +
+             '<img src="' + artSmall(last.card) + '" alt="">' +
+             '<div class="bphint">打掉了 ' + esc(last.code || "") + ' 的水晶</div></div>';
+      } else h += '<div class="bphint">水晶被摧毁</div>';
+      bigPop(win ? "胜  利" : "失  败", h + '<div class="bphint">关掉后双方都要重新准备，房主再点开始</div>', win ? "win" : "lose", doAgain);
+    }
+    if (ph !== PHASE.phase) PHASE.phase = ph;
+    PHASE.over = !!st.over;
   }
+  /* ---------- patch108: 准备 / 开始 / 结算 / 聊天 ---------- */
+  var PHASE = { phase: "", over: false, chatLen: -1, startedAt: 0 };
+  function sndStart(){ try{ SFX.place(); setTimeout(function(){ SFX.pick(); }, 130); }catch(e){} }
+  function bigPop(title, html, kind, onOk){
+    $("#bpTtl").textContent = title;
+    $("#bpTtl").className = "bpttl" + (kind ? " " + kind : "");
+    $("#bpBody").innerHTML = html || "";
+    $("#bigPop").classList.add("on");
+    window.__bpOk = onOk || null;
+  }
+  function esc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(c){ return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
+  function renderChat(){
+    var box = $("#chat"); if (!box) return;
+    var chat = (R.st && R.st.chat) || [];
+    if (chat.length === PHASE.chatLen) return;
+    PHASE.chatLen = chat.length;
+    if (!chat.length){ box.innerHTML = '<div class="hint">还没人说话 —— 打个招呼吧</div>'; return; }
+    box.innerHTML = chat.slice(-40).map(function(m){
+      var mine = m.side && m.side === R.mySide;
+      return '<div class="cm' + (mine ? " me" : "") + '"><b>' + esc(m.name || "") + '</b>' + esc(m.text) + '</div>';
+    }).join("");
+    box.scrollTop = box.scrollHeight;
+  }
+  function renderPhase(st){
+    var ph = st.phase || (st.sides ? "play" : "ready");
+    var rdy = st.ready || {};
+    var isHost = !!st.host && st.host === R.mySide;
+    var both = !!(rdy.blue && rdy.red);
+    var playing = ph === "play" && !st.over;
+    var rb = $("#gReady");
+    if (rb){
+      rb.style.display = playing ? "none" : "";
+      rb.textContent = rdy[R.mySide] ? "取消准备" : "准备好了";
+      rb.classList.toggle("primary", !rdy[R.mySide]);
+    }
+    var sb = $("#gStart");
+    if (sb){
+      sb.style.display = (isHost && !playing) ? "" : "none";
+      sb.disabled = !both;
+      sb.textContent = st.over ? "开始下一局" : "开始游戏";
+    }
+    var pd = $("#gPhase");
+    if (pd) pd.textContent = st.over ? "本局结束" : (playing ? "对局中" : (both ? "双方已准备 · 等房主开始" : "准备阶段"));
+    if (!R.mySide && pd) pd.textContent += "（旁观）";
+  }
+  async function doReady(){
+    var st = R.st || {}, rdy = st.ready || {};
+    var want = !rdy[R.mySide];
+    var r = await api("/api/room/ready", { method:"POST", body: JSON.stringify({ code:R.code, ready: want }) });
+    if (r.status === 200 && r.j.st){ R.st = r.j.st; R.ver = r.j.st.ver; render(); try{ SFX.pick(); }catch(e){} }
+    else toast((r.j && r.j.error) || "准备失败");
+  }
+  async function doStart(){
+    var r = await api("/api/room/start", { method:"POST", body: JSON.stringify({ code:R.code }) });
+    if (r.status === 200 && r.j.st){ R.st = r.j.st; R.ver = r.j.st.ver; render(); }
+    else toast((r.j && r.j.error) || "开不了");
+  }
+  async function doAgain(){
+    var r = await api("/api/room/again", { method:"POST", body: JSON.stringify({ code:R.code }) });
+    if (r.status === 200 && r.j.st){ R.st = r.j.st; R.ver = r.j.st.ver; render(); toast("再来一局：都点「准备好了」就能开"); }
+    else toast((r.j && r.j.error) || "重开失败");
+  }
+  async function sendChat(){
+    var el = $("#chatIn"); if (!el) return;
+    var txt = String(el.value || "").trim();
+    if (!txt) return;
+    el.value = "";
+    var r = await api("/api/room/say", { method:"POST", body: JSON.stringify({ code:R.code, text: txt }) });
+    if (r.status === 200 && r.j.st){ R.st = r.j.st; R.ver = r.j.st.ver; PHASE.chatLen = -1; renderChat(); }
+    else { el.value = txt; toast((r.j && r.j.error) || "发不出去"); }
+  }
+
   function renderLog(){
     var box = $("#log"); if(!box) return;
     var logs = (R.st && R.st.log) || [];
@@ -988,6 +1110,15 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   });
   $("#joinBtn").addEventListener("click", function(){ joinRoom($("#joinCode").value); });
   $("#lsBtn").addEventListener("click", listRooms);
+  $("#gReady").addEventListener("click", doReady);
+  $("#gStart").addEventListener("click", doStart);
+  $("#chatSend").addEventListener("click", sendChat);
+  $("#chatIn").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); sendChat(); } });
+  $("#bpOk").addEventListener("click", function(){
+    $("#bigPop").classList.remove("on");
+    var f = window.__bpOk; window.__bpOk = null;
+    if (typeof f === "function") f();
+  });
   $("#sndBtn").addEventListener("click", function(){
     var m = SFX.mute(!SFX.isMuted());
     $("#sndBtn").textContent = m ? "音效 关" : "音效 开";

@@ -171,6 +171,17 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
 @keyframes boardShake{0%,100%{transform:translate(0,0)}25%{transform:translate(3px,-2px)}55%{transform:translate(-3px,2px)}80%{transform:translate(2px,1px)}}
 .grid.shake{animation:boardShake .26s ease-in-out}
 #sndBtn{padding:5px 10px;font-size:12px}
+  /* patch99: 房间类型 + 选卡筛选 */
+  .decktools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .decktools input#deckQ{flex:1;min-width:150px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff}
+  .decktools .prof{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;font:inherit;color:var(--ink2)}
+  .decktools .prof.on{background:#fff6dc;border-color:#d9b552;font-weight:700;color:#8a6a12}
+  .decktools label{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--ink2);cursor:pointer;user-select:none}
+  .visbtn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 14px;cursor:pointer;font:inherit;color:var(--ink2)}
+  .visbtn.on{background:#fff6dc;border-color:#d9b552;font-weight:700;color:#8a6a12}
+  .roster .rrow{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:5px 0;border-top:1px dashed var(--line)}
+  .roster .rrow:first-child{border-top:0}
+  .roster .rrow .tag{font-size:11px;background:#eef3fb;color:#2f6fa8;border-radius:999px;padding:1px 7px;margin-left:6px}
 </style>
 </head>
 <body>
@@ -195,6 +206,16 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   <div id="lobbyView" class="lobby hidden">
     <div class="card lob deckbar">
       <h3>带哪些卡进场（只能勾你自己有的 SSR / UR）</h3>
+      <div class="decktools">
+        <input id="deckQ" placeholder="搜名字 / 作品，例如 凉宫、银魂" maxlength="24">
+        <button class="prof on" data-prof="">全部</button>
+        <button class="prof" data-prof="战士">战士</button>
+        <button class="prof" data-prof="刺客">刺客</button>
+        <button class="prof" data-prof="输出">输出</button>
+        <button class="prof" data-prof="辅助">辅助</button>
+        <button class="prof" data-prof="坦克">坦克</button>
+        <label><input type="checkbox" id="deckOnly"> 只看我的</label>
+      </div>
       <div class="deckgrid" id="deckPick"><div class="hint">登录后这里会列出你能上场的卡</div></div>
       <div class="row" style="margin-top:10px">
         <span class="hint" id="deckHint"></span>
@@ -210,6 +231,11 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     </div>
     <div class="card lob">
       <h3>建立房间</h3>
+      <div class="row" style="margin-bottom:10px">
+        <span class="hint" style="margin-right:2px">房间类型</span>
+        <button class="visbtn on" id="visPub">公开 · 大厅可见</button>
+        <button class="visbtn" id="visPriv">私密 · 只给房号</button>
+      </div>
       <div class="row">
         <button class="primary" id="mkBlue">我来蓝方（先手）</button>
         <button id="mkRed">我来红方（后手）</button>
@@ -370,7 +396,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   }
 
   /* ---------- 大厅 + 选卡 ---------- */
-  var DECK = { mine: [], pick: [], byId: {} };   /* patch88: byId = 池卡 id → 卡信息 */   // mine = 我自己有的 SSR/UR；pick = 勾了要带进场的
+  var DECK = { mine: [], pick: [], byId: {}, q: "", prof: "", onlyHave: false, vis: "pub" };   /* patch88: byId = 池卡 id → 卡信息 */   // mine = 我自己有的 SSR/UR；pick = 勾了要带进场的
   function pickStore(v){
     try{
       if (v === undefined) return JSON.parse(localStorage.getItem("acgnBattle.deck") || "null");
@@ -385,7 +411,20 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       $("#deckHint").textContent = "";
       return;
     }
-    DECK.mine.forEach(function(c){
+    var q = String(DECK.q || "").trim().toLowerCase();
+    var pf = String(DECK.prof || "");
+    var only = !!DECK.onlyHave;
+    var shown = DECK.mine.filter(function(c){
+      if (only && !c.owned) return false;
+      if (pf && String(c.type || "") !== pf) return false;
+      if (q) {
+        var hay = String((c.name || "") + " " + (c.work || "")).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    if (!shown.length) box.innerHTML = '<div class="hint">没有符合条件的卡 —— 换个职业、清掉「只看我的」，或者把搜索框清空</div>';
+    shown.forEach(function(c){
       var have = !!c.owned;
       var isUr = Number(c.tier) >= 4;
       var d = document.createElement("div");
@@ -404,7 +443,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
       });
       box.appendChild(d);
     });
-    $("#deckHint").textContent = "已选 " + DECK.pick.length + " / 8 张（不勾 = 带你所有 SSR/UR）";
+    $("#deckHint").textContent = "已选 " + DECK.pick.length + " / 8 张 · 当前显示 " + shown.length + " 张（不勾 = 带你所有 SSR/UR）";
   }
   async function loadMyCards(){
     var r = await api("/api/room/mycards");
@@ -509,7 +548,7 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   }
   async function createRoom(side){
     $("#mkHint").textContent = "建房中…";
-    var r = await api("/api/room/create", { method:"POST", body: JSON.stringify({ side:side, deck:deckArg() }) });
+    var r = await api("/api/room/create", { method:"POST", body: JSON.stringify({ side:side, deck:deckArg(), vis: DECK.vis }) });
     if (r.status!==200 || !r.j.code){ $("#mkHint").textContent = r.j.error || "建房失败"; return; }
     $("#mkHint").textContent = "";
     openRoom(r.j.code);
@@ -527,12 +566,14 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
     var r = await api("/api/room/list");
     var box = $("#roster"); box.innerHTML = "";
     var list = (r.j && (r.j.rooms||r.j.list)) || [];
-    if(!list.length){ box.textContent = "现在没有等待中的房间，自己建一个吧"; return; }
+    if(!list.length){ box.innerHTML = '<div class="hint">现在没有公开房在等 —— 自己建一个，或者凭房号进私密房</div>'; return; }
     list.forEach(function(x){
       var d = document.createElement("div");
-      d.style.cssText = "display:flex;justify-content:space-between;gap:8px;padding:3px 0";
-      d.innerHTML = '<span class="mono">'+x.code+'</span><span>'+(x.blueName||x.blue||"?")+' 在等</span>';
-      var b = document.createElement("button"); b.textContent="加入"; b.style.padding="2px 9px";
+      d.className = "rrow";
+      var sit = x.side === "red" ? "红方已就位" : "蓝方已就位";
+      d.innerHTML = '<span><b class="mono">' + x.code + '</b><span class="tag">公开</span></span>' +
+        '<span class="hint" style="flex:1;text-align:right">' + (x.host || "有人") + ' · ' + sit + '</span>';
+      var b = document.createElement("button"); b.textContent = "加入"; b.style.padding = "3px 12px";
       b.onclick = function(){ joinRoom(x.code); };
       d.appendChild(b); box.appendChild(d);
     });
@@ -864,6 +905,24 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   $("#lgPw").addEventListener("keydown", function(e){ if(e.key==="Enter") doLogin(); });
   $("#mkBlue").addEventListener("click", function(){ createRoom("blue"); });
   $("#mkRed").addEventListener("click", function(){ createRoom("red"); });
+  function paintVis(){
+    $("#visPub").classList.toggle("on", DECK.vis !== "priv");
+    $("#visPriv").classList.toggle("on", DECK.vis === "priv");
+    $("#mkHint").textContent = DECK.vis === "priv"
+      ? "私密房：大厅列表里看不到，只有拿到房号的人能进"
+      : "公开房：会出现在「看看有谁在等」的列表里";
+  }
+  $("#visPub").addEventListener("click", function(){ DECK.vis = "pub"; paintVis(); });
+  $("#visPriv").addEventListener("click", function(){ DECK.vis = "priv"; paintVis(); });
+  $("#deckQ").addEventListener("input", function(){ DECK.q = this.value; paintPick(); });
+  $("#deckOnly").addEventListener("change", function(){ DECK.onlyHave = this.checked; paintPick(); });
+  Array.prototype.forEach.call(document.querySelectorAll(".decktools .prof"), function(btn){
+    btn.addEventListener("click", function(){
+      DECK.prof = btn.dataset.prof || "";
+      Array.prototype.forEach.call(document.querySelectorAll(".decktools .prof"), function(x){ x.classList.toggle("on", x === btn); });
+      paintPick();
+    });
+  });
   $("#joinBtn").addEventListener("click", function(){ joinRoom($("#joinCode").value); });
   $("#lsBtn").addEventListener("click", listRooms);
   $("#sndBtn").addEventListener("click", function(){

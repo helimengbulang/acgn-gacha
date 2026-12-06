@@ -1161,6 +1161,12 @@ input:focus{outline:2px solid var(--gold2);border-color:var(--gold)}
   /* patch124: 放技能/攻击/移动之后不清选中 —— 只有换卡、换回合、阵亡、点取消才清 */
   function keepSel(){
     var u = unitOf(UI.uid);
+    if (!u && UI.card && R.st && R.st.units){ /* patch125: 刚上场的牌按卡号找回单位 */
+      for (var i = 0; i < R.st.units.length; i++) {
+        var uu = R.st.units[i];
+        if (uu.side === R.mySide && String(uu.card) === String(UI.card)) { u = uu; break; }
+      }
+    }
     if (!u){ clearSel(); return; }
     UI.mode = "unit"; UI.card = ""; UI.uid = u.uid;
     renderGrid(); renderHand(); updateOps();

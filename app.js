@@ -53,7 +53,20 @@
       cards.push(c); byId.set(c.id, c); byTier[c.tier].push(c); added++;
     }
     TOTAL = cards.length;
-    if (added) { try { renderStat(); } catch (e) {} }
+    if (added) {
+      try { renderStat(); } catch (e) {}
+      /* patch167：还有「已拥有但卡还没载入」的，就等这一片落地后补画图鉴，别让人以为卡没了 */
+      try {
+        /* patch168：无条件排一次补画（400ms 去抖），最后一片落地时图鉴一定全 */
+        if (true) {
+          clearTimeout(window.__gcDexT);
+          window.__gcDexT = setTimeout(function () {
+            try { if (document.getElementById("dexgrid")) renderDex(); } catch (e) {}
+            try { renderStat(); } catch (e) {}
+          }, 400);
+        }
+      } catch (e) {}
+    }
     return added;
   };
 

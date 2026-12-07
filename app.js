@@ -37,7 +37,25 @@
   const byId = new Map(cards.map(c => [c.id, c]));
   const byTier = { N: [], R: [], SR: [], SSR: [], UR: [] };
   cards.forEach(c => byTier[c.tier].push(c));
-  const TOTAL = cards.length;
+  let TOTAL = cards.length;   /* patch164：分片续载时这个数会继续长大 */
+
+  /* patch164：boot.js 后续分片到货时增量并入，界面不必等 22 MB 全下完 */
+  window.__GC_ADD = function (rows) {
+    let added = 0;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (byId.has(r[F.id])) continue;
+      const p0 = poolName(r[F.pool]);
+      const c = { id: r[F.id], name: r[F.name], cn: r[F.cn] || "", tier: tierName(r[F.tier]),
+                  pool: p0 === "none" ? "other" : p0, poolRank: r[F.poolRank],
+                  collects: r[F.collects], globalRank: r[F.globalRank],
+                  work: r[F.work] || "", date: r[F.date] || "" };
+      cards.push(c); byId.set(c.id, c); byTier[c.tier].push(c); added++;
+    }
+    TOTAL = cards.length;
+    if (added) { try { renderStat(); } catch (e) {} }
+    return added;
+  };
 
   /* ---------- 存档 ---------- */
   let S = load();
@@ -1246,6 +1264,8 @@
     if (!sel || !sel.value) { toast("卡库里还没有卡"); return; }
     const parts = String(sel.value).split("|");
     const card = Number(parts[0]), tier = parts[1] || "N";
+    /* patch163：后端认 0–4 下标，别把字母直接发过去（原来发 "N" 会被判成「没选卡」） */
+    const tierIdx = aucTierIdx[tier] != null ? aucTierIdx[tier] : Math.floor(Number(tier));
     /* patch143：底价不给默认值，空着点挂单就失败，并提示他填 */
     const minEl = $("#auctMin");
     const rawMin = String(minEl && minEl.value != null ? minEl.value : "").trim();
@@ -1263,7 +1283,7 @@
     AUCT.busy = true;
     if (btn) { btn.disabled = true; btn.textContent = "挂单中…"; }
     try {
-      const r = await api("/api/auct/sell", { card: card, tier: tier, min: min }, 20000);
+      const r = await api("/api/auct/sell", { card: card, tier: tierIdx, min: min }, 20000); /* patch163 */
       if (r.stats) applyLevel(r.stats);
       const o = S.owned[card];
       if (o && o.c) {

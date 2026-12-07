@@ -1,6 +1,6 @@
 /* boot.js v9 —— 分片加载（jsDelivr CDN 优先 + GitHub Pages 兜底）+ 进度条，加载完才启动 app.js */
 (function () {
-  var APP_V = "136";
+  var APP_V = "138";
   // 卡池数据的版本戳：数据一变就改这个数，SW 的 cache-first 才会换 key 重新下
   // （2026-12-05：只改 VER 不换数据 URL 的话，老缓存会把旧的「作品/登场时间」一直发下去）
   var DATA_V = "30";
@@ -125,6 +125,8 @@
     if (cut > 0) {
       var arr = JSON.parse("[" + buf.slice(0, cut) + "]");
       for (p = 0; p < arr.length; p++) CARDS.push(arr[p]);
+      /* patch164：app 已经起来了就把这一批增量交给它，不必等 10 片全下完 */
+      if (started && window.__GC_ADD) { try { window.__GC_ADD(arr); } catch (e) {} }
       carry = buf.slice(cut).replace(/^[\s,]+/, "");
     } else {
       carry = buf;
@@ -173,6 +175,8 @@
         doneCount++;
         render();
         flush();
+        /* patch164：第一片就绪即启动 */
+        if (!started && consumeAt > 0 && CARDS.length) started = startApp();
         return null;
       }, function (err) {
         tries++;
@@ -182,6 +186,24 @@
       });
     }
     return attempt();
+  }
+
+  /* patch164：第一片（约 2.3 MB）装配完就先把界面拉起来，余下后台续载 */
+  var started = false;
+  function startApp() {
+    if (!META || !CARDS.length) return false;
+    META.cards = CARDS;
+    window.GACHA = META;
+    var s = document.createElement("script");
+    s.src = "app.js?v=" + APP_V;
+    s.onload = function () {
+      if (!box) return;
+      box.classList.add("gone");
+      setTimeout(function () { box.hidden = true; box.classList.remove("gone"); }, 340);
+    };
+    s.onerror = function () { fail("启动脚本加载失败，点下面重试"); };
+    document.body.appendChild(s);
+    return true;
   }
 
   // 并发 CONC 个 worker
@@ -196,23 +218,13 @@
 
   Promise.all(jobs).then(function () {
     window.__BOOTDBG = { pendingLeft: pending.filter(function (x) { return x !== undefined; }).length, consumed: consumeAt, cards: CARDS.length, carry: carry ? carry.length : 0 };
-    if (!META) { fail("卡池数据为空，点下面重试"); return; }
+    if (!META || !CARDS.length) { fail("卡池数据为空，点下面重试"); return; }
     META.cards = CARDS;
-    if (!META.cards.length) { fail("卡池数据为空，点下面重试"); return; }
-    window.GACHA = META;
     doneCount = CH.length;
     got = CH.map(function (c) { return c[1]; });
     render();
-
-    var s = document.createElement("script");
-    s.src = "app.js?v=" + APP_V;
-    s.onload = function () {
-      if (!box) return;
-      box.classList.add("gone");
-      setTimeout(function () { box.hidden = true; box.classList.remove("gone"); }, 340);
-    };
-    s.onerror = function () { fail("启动脚本加载失败，点下面重试"); };
-    document.body.appendChild(s);
+    if (!started) started = startApp();
+    if (!started) { fail("卡池数据为空，点下面重试"); return; }
   }).catch(function (e) { fail(e && e.message ? e.message : "加载中断"); });
 
   // 注册 Service Worker：第二次打开分片直接走本地缓存，不用再下 21.6 MB

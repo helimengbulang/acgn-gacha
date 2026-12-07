@@ -650,7 +650,12 @@
   function currentList() {
     let arr;
     if (filt.ownedOnly) {
-      arr = Object.keys(ownedSrc()).map(id => byId.get(+id)).filter(Boolean);
+      /* patch169：卡池分片可能还没下完，已收集的卡先用 id 占位，别让它凭空消失 */
+      arr = Object.keys(ownedSrc()).map(id => {
+        const hit = byId.get(+id);
+        if (hit) return hit;
+        return { id: +id, name: "#" + id, cn: "#" + id, tier: "N", pool: "", poolRank: 0, collects: 0, globalRank: 0, work: "", date: "" };
+      });
     } else {
       arr = cards;
     }

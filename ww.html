@@ -126,8 +126,13 @@
 
   <!-- 未登录 -->
   <div id="needLogin" class="card hidden">
-    <h2>先登录</h2>
-    <p class="dim">这个页面和抽卡共用同一个账号。先去 <a href="index.html">抽卡页</a> 登录，再回来。</p>
+    <h2>起个名字就能玩</h2>
+    <p class="dim">不用登录。起个名字，这台设备会记住你；想用抽卡账号玩，去 <a href="index.html">抽卡页</a> 登录后再回来。</p>
+    <div class="row" style="margin-top:10px">
+      <input id="gName" maxlength="16" placeholder="你的名字（最多 16 字）" style="flex:1">
+      <button class="btn" id="btnGuest">开始玩</button>
+    </div>
+    <div class="dim" style="font-size:12px;margin-top:6px">游客只在这台设备生效，换个浏览器要重新起名字。</div>
   </div>
 
   <!-- 大厅 -->
@@ -449,7 +454,7 @@
   var ST = { room:null, id:0, chat:[], chatAfter:0, lb:[], lbAfter:0, pollT:0, lastPh:"", lastTurn:0, sndOn:true };
 
   function loadAcct(){
-    var keys = ["acgnGacha.acct","acgnBattle.acct","acgnWw.acct","acgnGacha.acct2","acgn.gacha.acct","acgnAcct"];
+    var keys = ["acgnWw.guest","acgnGacha.acct","acgnBattle.acct","acgnWw.acct","acgnGacha.acct2","acgn.gacha.acct","acgnAcct"];
     for (var i=0;i<keys.length;i++){
       try{
         var raw = localStorage.getItem(keys[i]); if(!raw) continue;
@@ -852,6 +857,13 @@
 
   function fillCfg(cfg, seats){
     if (!cfg) return;
+    /* patch158：正在改的设置别被轮询刷回默认 */
+    var cfCard = $("#cfgCard");
+    var cAct = document.activeElement;
+    if (cfCard.dataset.dirty === "1" || (cAct && cfCard.contains(cAct))) return;
+    var cfSig = JSON.stringify(cfg) + "|" + seats;
+    if (cfCard.dataset.sig === cfSig) return;
+    cfCard.dataset.sig = cfSig;
     var rl = cfg.roles||{};
     var box = $("#roleNums");
     if (!box.dataset.built){
@@ -1037,6 +1049,26 @@
     $("#lbChatText").addEventListener("keydown", function(e){ if(e.key==="Enter") $("#btnLbChat").click(); });
     setInterval(function(){ if (!$("#lobbyView").classList.contains("hidden")) lbLoadChat(); }, 3000);
     lbLoadChat();
+    /* patch158：改设置标脏（轮询不覆盖）+ 游客起名 */
+    (function(){
+      var card = $("#cfgCard");
+      card.addEventListener("input", function(){ card.dataset.dirty = "1"; });
+      card.addEventListener("change", function(){ card.dataset.dirty = "1"; });
+      var gn = $("#gName"), gb = $("#btnGuest");
+      function doGuest(){
+        var nm = String((gn && gn.value) || "").replace(/\s+/g," ").trim();
+        if (!nm) { toast("先起个名字"); return; }
+        api("/api/ww/guest", { name: nm }).then(function(r){
+          if (!r.j || !r.j.token) { toast(r.j.error||"起名失败，稍后再试"); return; }
+          ACCT.token = r.j.token; ACCT.user = r.j.user || null;
+          try { localStorage.setItem("acgnWw.guest", JSON.stringify({ token: ACCT.token, user: ACCT.user })); } catch(e){}
+          try { localStorage.setItem("acgnWw.acct", JSON.stringify({ token: ACCT.token, user: ACCT.user })); } catch(e){}
+          show("lobbyView"); loadRooms();
+        });
+      }
+      if (gb) gb.onclick = doGuest;
+      if (gn) gn.addEventListener("keydown", function(e){ if (e.key === "Enter") doGuest(); });
+    })();
     $("#btnCfg").onclick = function(){
       var cfg = { roles:{}, tDesc:Number($("#tDesc").value), tVote:Number($("#tVote").value), tNight:Number($("#tNight").value),
         tWitch:Number($("#tWitch").value), tHunter:Number($("#tHunter").value), tGuess:Number($("#tGuess").value),
@@ -1045,7 +1077,7 @@
         var i = $("#r_"+k); cfg.roles[k] = i? Number(i.value)||0 : 0;
       });
       api("/api/ww/cfg", { cfg:cfg }).then(function(r){
-        if (!r.j.ok) toast(r.j.error||"存不了"); else { toast("设置已存"); chime(); }
+        if (!r.j.ok) toast(r.j.error||"存不了"); else { toast("设置已存"); chime(); var _cc=$("#cfgCard"); _cc.dataset.dirty=""; _cc.dataset.sig=""; }
         poll();
       });
     };

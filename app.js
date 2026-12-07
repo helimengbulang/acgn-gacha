@@ -363,25 +363,56 @@
         : (/[=\/]$/.test(px) ? px + enc : px + "?url=" + enc);
       list.unshift(u);
     }
+    /* patch148：把这枚图的取图参数记下来，等它真的可见了再重来 */
+    img._art = { id: id, size: size, onFail: onFail, w: w, tier: tier };
     list = list.filter(u => !artDead(u));
     if (!list.length) { if (onFail) onFail(); return; }   // 全都拉黑过：直接出占位，不发请求
+    img._artTry = (img._artTry || 0) + 1;
     (function () {
       let i = 0, done = false, failed = false, timer = null;
       const end = () => { if (done) return; done = true; clearTimeout(timer); };
       const next = () => {
         clearTimeout(timer);
         if (done) return;
-        if (i >= list.length) { failed = true; if (onFail) onFail(); end(); return; }
+        /* patch148：图已挂进 DOM 却看不见（display:none / 离屏 / 弹层还没开）时不要硬耗 20 秒超时，
+           挂个等待标记，交给 artRetry() 等它可见再起链——否则会被误判成取图失败，永久打占位 */
+        if (img.isConnected && !img.getClientRects().length) {
+          img.dataset.artWait = "1";
+          end();
+          return;
+        }
+        if (i >= list.length) { failed = true; if (onFail) onFail(); img.dataset.artWait = "1"; end(); return; }
         const src = list[i++];
         // 超时只是「这个源太慢」，不算它坏，不记账；真报错才 artMiss
         timer = setTimeout(() => { next(); }, ART_T);
         img.src = src;
       };
       img.addEventListener("error", () => { if (done) return; artMiss(img.src); next(); });
-      img.addEventListener("load", () => { artHit(img.src); img.classList.add("ok"); end(); });
+      img.addEventListener("load", () => {
+        artHit(img.src); img.classList.add("ok");
+        delete img.dataset.artWait;
+        const cd = img.closest ? img.closest(".card") : null;
+        if (cd) cd.classList.remove("noart");   /* patch148：重试成功把占位收回去 */
+        end();
+      });
       next();
     })();
   }
+
+  /* patch148：把「等可见再取」的图捡回来重试（每张最多 3 轮），切页面 / 后台定时都会踢一脚 */
+  function artRetry() {
+    const ims = document.querySelectorAll("img[data-art-wait]");
+    for (let k = 0; k < ims.length; k++) {
+      const im = ims[k];
+      if (!im._art) continue;
+      if (!im.isConnected || !im.getClientRects().length) continue;
+      if ((im._artTry || 0) >= 3) { delete im.dataset.artWait; continue; }
+      const a = im._art;
+      delete im.dataset.artWait;
+      setArt(im, a.id, a.size, a.onFail, a.w, a.tier);
+    }
+  }
+  setInterval(artRetry, 1200);
 
   function cardEl(card, opts) {
     opts = opts || {};
@@ -392,9 +423,10 @@
     if (selMode) el.classList.add("sel-mode");
     if (selMode && sel.has(card.id)) el.classList.add("selon");
     const img = document.createElement("img");
+    /* patch148：loading 必须先设，再让 setArt 给 src —— 反过来会让还没进视口的图被浏览器一直压着不发请求 */
+    img.loading = opts.eager ? "eager" : "lazy"; img.alt = card.name;
     setArt(img, card.id, "medium", () => el.classList.add("noart"), opts.thumb || 180, shownTier);
     if (img.complete && img.naturalWidth) img.classList.add("ok");
-    img.loading = opts.eager ? "eager" : "lazy"; img.alt = card.name;
     const media = document.createElement("div");
     media.className = "media";
     media.appendChild(img);
@@ -1838,6 +1870,7 @@
     if (v === "draw") renderStat();
     paintDexOther();
     if (v === "dex") { renderDex(); if (ACCT.token) refreshMe(); }
+    artRetry();   /* patch148：换页后把刚变可见的图捡起来 */
   }
 
   function viewAvatar(url, name) {

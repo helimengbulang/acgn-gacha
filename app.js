@@ -1009,16 +1009,11 @@
     } catch (e) {
       if (!quiet) toast("行情拉不到：" + errText(e));
     }
-    /* patch147：行情没变化就不重画画布 */
-    const csig = MKT.price + "|" + (MKT.hist || []).length + "|" + ((MKT.hist || []).slice(-1)[0] || [])[1] + "|" + MKT.open;
-    if (csig !== MKT.csig) { MKT.csig = csig; mktChart(); }
-    mktPaintHead(); mktPaintTips();
+    mktPaintHead(); mktPaintTips(); mktChart();
   }
   function mktEnter() {
     if (!MKT.timer) {
       MKT.timer = setInterval(() => {
-        /* patch147：标签页在后台就别算了，省电省内存 */
-        if (document.hidden) return;
         mktPaintHead();
         MKT.tick += 1;
         if (MKT.tick % 15 === 0) { mktLoad(true); aucLoad(true); chatLoad(true); /* patch145 */ }
@@ -1027,14 +1022,6 @@
     mktLoad(true);
     aucLoad(true);
     chatLoad(true); /* patch145 */
-  }
-  /* patch147：离开市场页就停表、放掉列表（弱机最容易在这里被图片和 DOM 拖死） */
-  function mktLeave() {
-    if (MKT.timer) { clearInterval(MKT.timer); MKT.timer = 0; }
-    MKT.tick = 0;
-    const g = $("#auctGrid"); if (g) g.innerHTML = "";
-    AUCT.list = []; AUCT.hist = []; AUCT.gridSig = ""; AUCT.selSig = "";
-    CHAT.list = []; CHAT.sig = ""; /* patch145 */
   }
   async function mktTrade(side) {
     if (!needLogin(side === "buy" ? "买入抽数" : "卖出抽数")) return;
@@ -1102,18 +1089,10 @@
   function aucFillSelect() {
     const sel = $("#auctCsel"); if (!sel) return;
     const all = aucOwnList(), opts = aucOwnFilt(), keep = sel.value;
-    /* patch147：上千个 <option> 在手机上就是灾难 —— 只渲染前 200 个，其余让他用搜索缩小；
-       再加一层签名缓存，数据没变连 innerHTML 都不碰 */
-    const CAP = 200, head = opts.slice(0, CAP);
-    const sig = String(AUCT.cq || "") + "|" + opts.length + "|" + head.map(o => o.id + ":" + o.tier + ":" + o.n).join(",");
-    if (AUCT.selSig !== sig) {
-      AUCT.selSig = sig;
-      let html = head.map(o => '<option value="' + o.id + '|' + o.tier + '">' + o.tier + " · " + aucName(o.id) + "（有 " + o.n + " 张）</option>").join("");
-      if (opts.length > CAP) html += '<option value="" disabled>……还有 ' + (opts.length - CAP) + " 张，用上面的搜索缩小范围</option>";
-      sel.innerHTML = opts.length ? html
-        : '<option value="">' + (all.length ? "没有搜到这张卡" : "（卡库里还没有卡）") + "</option>";
-      if (keep && opts.some(o => (o.id + "|" + o.tier) === keep)) sel.value = keep;
-    }
+    sel.innerHTML = opts.length
+      ? opts.map(o => '<option value="' + o.id + '|' + o.tier + '">' + o.tier + " · " + aucName(o.id) + "（有 " + o.n + " 张）</option>").join("")
+      : '<option value="">' + (all.length ? "没有搜到这张卡" : "（卡库里还没有卡）") + "</option>";
+    if (keep && opts.some(o => (o.id + "|" + o.tier) === keep)) sel.value = keep;
     if ($("#auctCqTip")) {
       const q = String(AUCT.cq || "").trim();
       $("#auctCqTip").textContent = q ? ("我的卡里命中 " + opts.length + " 项") : "";
@@ -1148,17 +1127,12 @@
     const grid = $("#auctGrid");
     if (!grid) return;
     const all = AUCT.list || [], L = aucFilt();
-    /* patch147：数据没变就不重建 DOM（图片解码内存是弱机崩溃的大头） */
-    const gsig = (AUCT.q || "") + "|" + L.map(a => a.id + ":" + a.cur + ":" + a.end + ":" + a.seller).join(",");
-    if (AUCT.gridSig === gsig) return;
-    AUCT.gridSig = gsig;
     if ($("#auctEmpty")) {
       $("#auctEmpty").style.display = L.length ? "none" : "";
       $("#auctEmpty").textContent = all.length ? "没有搜到这张卡" : "暂时没有人挂卡";
     }
     if ($("#auctCount")) $("#auctCount").textContent = all.length ? ("在卖 " + all.length + " 张" + (String(AUCT.q || "").trim() ? " · 命中 " + L.length : "")) : "";
-    const CAP = 40, shown = L.slice(0, CAP);
-    grid.innerHTML = shown.map(function (a) {
+    grid.innerHTML = L.map(function (a) {
       const seller = Number(a.seller) === AUCT.me;
       const cur = Number(a.cur) || 0, step = Number(a.step) || 0, tier = aucTier(a.tier);
       const act = seller
@@ -1166,7 +1140,7 @@
         : '<input class="mkt-num auc-bid-n" type="number" min="' + step + '" step="1" placeholder="≥' + step + '" data-id="' + a.id + '">' +
           '<button class="btn small auc-bid" type="button" data-id="' + a.id + '">出价</button>';
       return '<div class="auct-cell' + (seller ? " mine" : "") + '" data-aid="' + a.id + '">' +
-        '<div class="auct-pic"><img data-art="' + a.card + '" data-tier="' + tier + '" loading="lazy" decoding="async" alt=""></div>' +
+        '<div class="auct-pic"><img data-art="' + a.card + '" data-tier="' + tier + '" alt=""></div>' +
         (cur > 0 ? '<div class="auct-badge">成交 ' + cur + ' 碎片<span class="auct-bn">' + (a.bname || "玩家") + '</span></div>' : "") +
         '<b class="auct-tier t' + tier + '">' + tier + '</b>' +
         '<div class="auct-nm">' + aucName(a.card) + '</div>' +
@@ -1174,7 +1148,7 @@
         '<div class="auct-sub">' + (seller ? "我挂的" : (a.sname || "玩家") + " 挂") + " · 截止 " + aucFmtEnd(a.end) + (a.ext ? " · 已加时" : "") + '</div>' +
         '<div class="auct-act">' + act + '</div>' +
       "</div>";
-    }).join("") + (L.length > CAP ? '<div class="auct-more">只画前 ' + CAP + " 张，共 " + L.length + " 张 —— 用上面的搜索找具体的卡</div>" : "");
+    }).join("");
     Array.prototype.forEach.call(grid.querySelectorAll("img[data-art]"), function (im) {
       setArt(im, Number(im.getAttribute("data-art")), "medium", function () { if (im.parentNode) im.parentNode.classList.add("noart"); }, 180, im.getAttribute("data-tier"));
     });
@@ -1332,13 +1306,7 @@
 
   if ($("#auctSell")) $("#auctSell").addEventListener("click", aucSell);
   if ($("#auctCsel")) $("#auctCsel").addEventListener("focus", aucFillSelect);
-  /* patch147：敲字防抖，别每按一下就重建下拉 */
-  let aucCqT = 0;
-  if ($("#auctCq")) $("#auctCq").addEventListener("input", function (e) {
-    AUCT.cq = e.target.value;
-    clearTimeout(aucCqT);
-    aucCqT = setTimeout(aucFillSelect, 220);
-  });
+  if ($("#auctCq")) $("#auctCq").addEventListener("input", function (e) { AUCT.cq = e.target.value; aucFillSelect(); });
   if ($("#auctQ")) $("#auctQ").addEventListener("input", function (e) { AUCT.q = e.target.value; aucRender(); });
 
   window.addEventListener("resize", () => {
@@ -1866,7 +1834,6 @@
     $$(".tab").forEach(x => x.classList.toggle("on", x.dataset.view === v));
     $$(".view").forEach(s => s.classList.toggle("on", s.id === "view-" + v));
     if (v === "board") renderBoard();
-    if (v !== "market") mktLeave();
     if (v === "market") mktEnter();
     if (v === "draw") renderStat();
     paintDexOther();

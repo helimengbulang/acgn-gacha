@@ -701,11 +701,3 @@ main{max-width:1180px; margin:0 auto; padding:22px 20px 80px}
   .chat-nm { max-width: 88px; }
 }
 
-/* ===== patch147 市场页减负 ===== */
-.auct-more {
-  grid-column: 1 / -1;
-  padding: 10px 4px;
-  color: #8b8172;
-  font-size: 13px;
-  text-align: center;
-}

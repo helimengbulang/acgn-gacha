@@ -248,7 +248,7 @@
         <div class="card hidden" id="descCard">
           <h3>描述你的词</h3>
           <div class="dim" id="descWho" style="font-size:12.5px;margin-bottom:8px"></div>
-          <textarea id="descText" maxlength="120" placeholder="说一句就够了，别把词直接说破"></textarea>
+          <textarea id="descText" maxlength="120" placeholder="说一句就够了，别把词直接说破（会发到下方讨论区）"></textarea>
           <div class="row" style="margin-top:8px">
             <button class="btn pri" id="btnDesc" style="flex:1">说完了</button>
           </div>
@@ -340,9 +340,10 @@
           <div class="dim" style="font-size:12px;margin-bottom:8px">至少各 1 名村民、狼人、天使；白板与天使最多各 1 名；身份总数必须等于在座人数。</div>
           <div class="row" id="roleNums"></div>
           <div class="row" style="margin-top:10px">
-            <div style="flex:1"><label class="f">描述（秒/人）</label><input type="number" id="tDesc" min="10" max="180" value="30"></div>
+            <div style="flex:1"><label class="f">描述（秒/人）</label><input type="number" id="tDesc" min="10" max="180" value="60"></div>
             <div style="flex:1"><label class="f">投票（秒）</label><input type="number" id="tVote" min="15" max="300" value="60"></div>
             <div style="flex:1"><label class="f">夜晚（秒）</label><input type="number" id="tNight" min="15" max="300" value="60"></div>
+            <div style="flex:1"><label class="f">讨论（秒）</label><input type="number" id="tDiscuss" min="30" max="600" value="180"></div>
           </div>
           <div class="row" style="margin-top:8px">
             <div style="flex:1"><label class="f">女巫（秒）</label><input type="number" id="tWitch" min="15" max="300" value="60"></div>
@@ -371,6 +372,15 @@
           <div id="seatList"></div>
         </div>
         <div class="card">
+          <h3 style="margin-bottom:8px">讨论区 <span class="dim" style="font-size:12px" id="talkTag">关闭中</span></h3>
+          <div class="chatlist" id="talkList" style="height:180px"></div>
+          <div class="row">
+            <input type="text" id="talkText" maxlength="120" placeholder="轮到你描述 / 讨论时间才能发…" style="flex:1">
+            <button class="btn sm" id="btnTalk">发</button>
+          </div>
+          <div class="hint" id="talkHint"></div>
+        </div>
+        <div class="card">
           <h3 style="margin-bottom:8px">聊天 <span class="dim" style="font-size:12px">未开局大家都能聊，开局后只有死者和观战</span></h3>
           <div class="chat">
             <div class="chatlist" id="chatList"></div>
@@ -397,7 +407,7 @@
   <div class="box">
     <button class="btn sm close" id="btnRulesClose">关闭</button>
     <h2>卧底狼人杀 · 怎么玩</h2>
-    <p class="dim" style="font-size:12.5px">默认「白板模式」。3 人起，房主建好房间后设身份与时间，所有人准备，房主才能开始。</p>
+    <p class="dim" style="font-size:12.5px">默认「白板模式」。3 人起，房主建好房间后设身份与时间（所有行动默认 1 分钟，投票后 3 分钟讨论），所有人准备，房主才能开始。</p>
 
     <h3>一、身份</h3>
     <ul>
@@ -417,8 +427,9 @@
 
     <h3>三、白天</h3>
     <ul>
-      <li>按座位顺序，每人描述自己拿到的词（默认 30 秒/人，最好提前想好说辞）。</li>
+      <li>按座位顺序，每人描述自己拿到的词（默认 60 秒/人，最好提前想好说辞）。<b>描述统一发在讨论区</b>，发完自动轮下一位。</li>
       <li>描述完一起投票淘汰一人（默认 60 秒，平票就没人出局）。</li>
+      <li>投票结束到入夜之间有 <b>3 分钟讨论时间</b>（默认 180 秒，房主可改）：这段时间讨论区所有人都能发言。</li>
     </ul>
 
     <h3>四、夜晚</h3>
@@ -436,8 +447,8 @@
     <h3>六、特殊规则</h3>
     <ul>
       <li>猎人若白天被投票出局，立刻进入猎杀环节：可以带走一人并留下遗言；其他身份死亡没有遗言。</li>
-      <li>聊天只有死者和观战能用；活着的玩家既看不到聊天，也不能发言。</li>
-      <li>除房主可设的时间外，其余行动默认 1 分钟。</li>
+      <li><b>讨论区</b>和<b>聊天区</b>是两块不同的地方：讨论区只有白天描述时（仅轮到的玩家）和投票后的讨论时间（所有人）能发；聊天区只有死者和观战能用，活着的玩家既看不到也不能发言。</li>
+      <li>除房主可设的时间外，其余行动默认 1 分钟；投票后的讨论默认 3 分钟。</li>
       <li>每次该你行动都有音效提醒。</li>
       <li>房主可以踢人、转让房主；房主不转让不能离开（离线 60 秒会自动转给下一位）。</li>
     </ul>
@@ -540,6 +551,7 @@
   function enterRoom(){
     try{ localStorage.setItem("acgnWw.room", String(ST.id)); }catch(e){}
     ST.chat = []; ST.chatAfter = 0; ST.lastPh="";
+    ST.talk = []; ST.talkAfter = 0; ST.talkOpen = false; ST.canTalk = false; ST.curSeat = 0;
     show("roomView");
     poll();
     startPoll();
@@ -562,6 +574,7 @@
       ST.id = Number(r.j.room.id||ST.id);
       render();
       loadChat();
+      loadTalk();
     });
   }
 
@@ -582,7 +595,7 @@
     $("#roomName").textContent = r.name || ("房间 "+r.id);
     $("#roomMeta").textContent = "#"+r.id+" · "+(r.priv?"私密房":"公开房")+" · "+seated.length+" 人在座 · "+(pls.length-seated.length)+" 人观战 · 房主 "+(nameOf(r.host));
 
-    var phTxt = {wait:"等待开始", words:"天使出词", day:"白天 · "+(r.sub==="desc"?"描述":r.sub==="vote"?"投票":r.sub==="hunter"?"猎人开枪":"") , night:"夜晚 · "+(r.sub==="witch"?"女巫行动":"上半夜"), guess:(r.sub==="judge"?"等天使判定":"白板猜词"), over:"本局结束"}[r.ph]||r.ph;
+    var phTxt = {wait:"等待开始", words:"天使出词", day:"白天 · "+(r.sub==="desc"?"描述":r.sub==="vote"?"投票":r.sub==="discuss"?"讨论":r.sub==="hunter"?"猎人开枪":"") , night:"夜晚 · "+(r.sub==="witch"?"女巫行动":"上半夜"), guess:(r.sub==="judge"?"等天使判定":"白板猜词"), over:"本局结束"}[r.ph]||r.ph;
     $("#phaseTxt").textContent = "第 "+(r.day||0)+" 天 · "+phTxt;
     $("#phaseTimer").textContent = (r.until && r.now) ? fmtLeft(r.until, r.now) : "";
     $("#phaseTip").textContent = tipFor(r);
@@ -812,7 +825,7 @@
     switch(r.ph){
       case "wait": return "等人齐、全部准备后，房主点开始。";
       case "words": return "天使在想两个词，其他人先想好怎么说。";
-      case "day": return r.sub==="desc" ? "按座位顺序描述自己拿到的词，别说破。" : r.sub==="vote" ? "投票淘汰一人，平票没人出局。" : (r.sub==="hunter" ? "猎人开枪中…" : "");
+      case "day": return r.sub==="discuss" ? "讨论时间：大家可以自由聊，讨论区全开。" : r.sub==="desc" ? "按座位顺序描述自己拿到的词，别说破 —— 描述发在下方讨论区。" : r.sub==="vote" ? "投票淘汰一人，平票没人出局。" : (r.sub==="hunter" ? "猎人开枪中…" : "");
       case "night": return r.sub==="witch" ? "下半夜，女巫行动。" : "上半夜：预言家查人，村民/狼人/猎人各选一人。";
       case "guess": return r.sub==="judge" ? "白板已经猜了，等天使判定对不对。" : "天使和白板都还活着 —— 白板可以猜两个词。";
       case "over": return "本局结束，所有身份和词都公开了。所有人重新准备，房主可以开下一把。";
@@ -821,6 +834,7 @@
   }
 
   function renderReview(box, data){
+    box.innerHTML = ""; /* patch160：每轮重画先清空，避免结算重复追加 */
     var d = data || {};
     var words = d.words || {};
     var head = el("div","dim"); head.style.fontSize="12.5px"; head.style.marginBottom="6px";
@@ -879,6 +893,7 @@
     }
     Object.keys(rl).forEach(function(k){ var i=$("#r_"+k); if(i) i.value = Number(rl[k]||0); });
     $("#tDesc").value = cfg.tDesc; $("#tVote").value = cfg.tVote; $("#tNight").value = cfg.tNight;
+    var _td = $("#tDiscuss"); if (_td) _td.value = (cfg.tDiscuss || 180);
     $("#tWitch").value = cfg.tWitch; $("#tHunter").value = cfg.tHunter; $("#tGuess").value = cfg.tGuess;
     $("#pSave").value = cfg.potionSave; $("#pPoison").value = cfg.potionPoison;
     var tot = 0; Object.keys(rl).forEach(function(k){ tot += Number(rl[k]||0); });
@@ -940,6 +955,54 @@
     box.scrollTop = box.scrollHeight;
   }
 
+  /* ---------- 讨论区（patch160） ---------- */
+  function loadTalk(){
+    var r = ST.room; if (!r) return;
+    api("/api/ww/talk?id="+ST.id+"&after="+ST.talkAfter).then(function(x){
+      if (!x.j || !x.j.ok) return;
+      ST.talkOpen = !!x.j.open; ST.canTalk = !!x.j.canTalk; ST.curSeat = Number(x.j.curSeat||0);
+      var list = x.j.list || [];
+      if (list.length){
+        list.forEach(function(m){ ST.talk.push(m); if (m.id) ST.talkAfter = Math.max(ST.talkAfter, Number(m.id)); });
+        if (ST.talk.length>300) ST.talk = ST.talk.slice(-300);
+      }
+      renderTalk();
+    });
+  }
+  function renderTalk(){
+    var box = $("#talkList"); if (!box) return;
+    box.innerHTML = "";
+    if (!ST.talk.length) box.appendChild(el("div","dim","投票后的讨论时间大家都能聊；描述阶段只有轮到的那位能发自己的描述。"));
+    ST.talk.forEach(function(m){
+      var d = el("div","m");
+      d.appendChild(el("b",null, m.name||("uid "+(m.uid||""))));
+      d.appendChild(document.createTextNode(m.text||""));
+      var tm = new Date(Number(m.ts||Date.now())).toLocaleTimeString("zh-CN",{hour12:false}).slice(0,5);
+      d.appendChild(el("span","tm", tm));
+      box.appendChild(d);
+    });
+    box.scrollTop = box.scrollHeight;
+    var inp = $("#talkText"), btn = $("#btnTalk"), hint = $("#talkHint"), tag = $("#talkTag");
+    var sub = (ST.room && ST.room.sub) || "";
+    if (inp){
+      inp.disabled = !ST.canTalk; if (btn) btn.disabled = !ST.canTalk;
+      inp.placeholder = sub==="desc" ? "轮到你了就把描述发这儿…" : "讨论时间才能发…";
+      if (hint) hint.textContent = !ST.talkOpen ? "讨论区只在白天描述与投票后的讨论时间开放。"
+        : ST.canTalk ? (sub==="desc" ? "轮到你了：把描述发在这儿，发完自动到下一位。" : "讨论时间：大家都能说。")
+        : (sub==="desc" ? "现在只有轮到的那位能发描述。" : "你已经出局或只是观战，只能看。");
+      if (tag) tag.textContent = sub==="desc" ? "描述阶段 · 只有轮到你时能发" : (sub==="discuss" ? "讨论时间 · 大家都能说" : "关闭中");
+    }
+  }
+  function talkSend(t){
+    var txt = String(t!=null? t : $("#talkText").value).trim();
+    if (!txt){ toast("说一句吧"); return Promise.resolve({j:{ok:false}}); }
+    return api("/api/ww/talk", { text: txt }).then(function(r){
+      if (r.j && r.j.ok){ $("#talkText").value=""; loadTalk(); poll(); }
+      else toast((r.j&&r.j.error)||"发不出去");
+      return r;
+    });
+  }
+
   /* ---------- 事件 ---------- */
   function bind(){
     $("#btnRules").onclick = function(){ $("#rulesModal").classList.remove("hidden"); };
@@ -984,8 +1047,10 @@
     $("#btnDesc").onclick = function(){
       var t = $("#descText").value.trim();
       if (!t){ toast("说一句吧"); return; }
-      act({ op:"desc", text:t }).then(function(r){ if (r.j.ok) $("#descText").value=""; });
+      talkSend(t).then(function(r){ if (r.j && r.j.ok) $("#descText").value=""; });
     };
+    $("#btnTalk").onclick = function(){ talkSend(); };
+    $("#talkText").addEventListener("keydown", function(e){ if (e.key === "Enter") talkSend(); });
     $("#btnShoot").onclick = function(){
       var uid = Number($("#hunterPick").dataset.uid||0);
       if (!uid){ toast("先选一个人"); return; }
@@ -1070,7 +1135,7 @@
       if (gn) gn.addEventListener("keydown", function(e){ if (e.key === "Enter") doGuest(); });
     })();
     $("#btnCfg").onclick = function(){
-      var cfg = { roles:{}, tDesc:Number($("#tDesc").value), tVote:Number($("#tVote").value), tNight:Number($("#tNight").value),
+      var cfg = { roles:{}, tDesc:Number($("#tDesc").value), tVote:Number($("#tVote").value), tNight:Number($("#tNight").value), tDiscuss:Number(($("#tDiscuss")||{}).value)||180,
         tWitch:Number($("#tWitch").value), tHunter:Number($("#tHunter").value), tGuess:Number($("#tGuess").value),
         potionSave:Number($("#pSave").value), potionPoison:Number($("#pPoison").value) };
       ["villager","seer","hunter","witch","wolf","blank","angel"].forEach(function(k){

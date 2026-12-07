@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
+<title>卧底狼人杀 · 和栗之二次元大会</title>
+<style>
+  :root{
+    --bg:#0e1014; --bg2:#141821; --card:#171c26; --card2:#1d2430; --line:#2a3341;
+    --tx:#e8eef7; --dim:#93a1b5; --accent:#7cc4ff; --accent2:#5ee0a8;
+    --warn:#ffb86b; --bad:#ff7b7b; --gold:#ffd479;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 600px at 50% -10%,#1b2433 0%,var(--bg) 55%) fixed;
+    color:var(--tx); font:14px/1.6 "PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    min-height:100vh; padding:14px 14px 40px;
+  }
+  a{color:var(--accent);text-decoration:none}
+  h1,h2,h3{margin:0 0 8px}
+  h1{font-size:20px;letter-spacing:1px}
+  .wrap{max-width:1180px;margin:0 auto}
+  .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .top .brand{font-weight:700;font-size:18px;letter-spacing:1px}
+  .top .brand small{font-weight:400;color:var(--dim);font-size:12px;margin-left:8px;letter-spacing:0}
+  .spacer{flex:1}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--tx);
+    padding:7px 14px;border-radius:9px;cursor:pointer;font-size:13px;transition:.15s;
+  }
+  .btn:hover{border-color:#3d4b60;background:#232c3a}
+  .btn.pri{background:linear-gradient(180deg,#2f6d4f,#245a41);border-color:#2f7d59;color:#eafff4;font-weight:600}
+  .btn.pri:hover{background:linear-gradient(180deg,#36805c,#2a6a4c)}
+  .btn.alt{background:#22304a;border-color:#2f4468;color:#dbe9ff}
+  .btn.warn{background:#3d2b1c;border-color:#5c3f26;color:#ffd6a8}
+  .btn.danger{background:#3a2026;border-color:#5a2b34;color:#ffc6cf}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  .btn.sm{padding:4px 9px;font-size:12px;border-radius:7px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .card+.card{margin-top:12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .col{display:flex;flex-direction:column;gap:10px}
+  input[type=text],input[type=number],input[type=password],textarea,select{
+    background:#101520;border:1px solid var(--line);color:var(--tx);border-radius:9px;
+    padding:8px 10px;font-size:13px;font-family:inherit;outline:none;width:100%;
+  }
+  input:focus,textarea:focus,select:focus{border-color:#3c6f9e;box-shadow:0 0 0 2px rgba(124,196,255,.12)}
+  textarea{resize:vertical;min-height:64px}
+  label.f{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+  .hidden{display:none!important}
+  .dim{color:var(--dim)}
+  .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
+  .tag.on{color:#d7ffe9;border-color:#2f7d59;background:#1d3a2c}
+  .tag.wolf{color:#ffd0d6;border-color:#7a3340;background:#3a1f26}
+  .tag.third{color:#ffe9b8;border-color:#7c6533;background:#3a2f1c}
+  .tag.you{color:#cfe9ff;border-color:#2f5f88;background:#1b2c3f}
+  .rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+  .room{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;cursor:pointer;transition:.15s}
+  .room:hover{border-color:#3d5a7a;transform:translateY(-1px)}
+  .room b{font-size:14px}
+  .seat{display:grid;grid-template-columns:46px 1fr auto;gap:8px;align-items:center;
+    padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card2);margin-bottom:7px}
+  .seat.dead{opacity:.45;filter:grayscale(.7)}
+  .seat.me{border-color:#3c6f9e;box-shadow:0 0 0 1px rgba(124,196,255,.18) inset}
+  .seat.turn{border-color:#2f7d59;background:#16281f}
+  .seat .no{font-weight:700;color:var(--gold);text-align:center}
+  .seat .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .seat .st{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .logbox{max-height:210px;overflow:auto;font-size:12.5px;color:#b9c6d8;
+    background:#0f1420;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+  .logbox div{padding:1px 0}
+  .logbox .t{color:#6f7f95;margin-right:6px;font-variant-numeric:tabular-nums}
+  .timer{font-variant-numeric:tabular-nums;font-weight:700;color:var(--warn)}
+  .phase{font-size:16px;font-weight:700;letter-spacing:.5px}
+  .phase small{font-weight:400;font-size:12px;color:var(--dim);letter-spacing:0;margin-left:8px}
+  .grid2{display:grid;grid-template-columns:1fr 340px;gap:12px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .chat{display:flex;flex-direction:column;gap:8px}
+  .chatlist{height:250px;overflow:auto;background:#0f1420;border:1px solid var(--line);border-radius:10px;padding:9px}
+  .chatlist .m{margin-bottom:6px;font-size:13px;word-break:break-word}
+  .chatlist .m b{color:var(--accent);font-weight:600;margin-right:5px}
+  .chatlist .m .tm{color:#66748a;font-size:11px;margin-left:6px}
+  .chat .hint{font-size:12px;color:var(--dim)}
+  .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .pick .p{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;transition:.15s}
+  .pick .p:hover{border-color:#3d5a7a}
+  .pick .p.sel{border-color:#2f7d59;background:#173024}
+  .pick .p.dead{opacity:.4;cursor:not-allowed}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);
+    background:#243044;border:1px solid #37506e;color:#eaf3ff;padding:9px 18px;border-radius:11px;
+    font-size:13px;opacity:0;pointer-events:none;transition:.22s;max-width:90vw;text-align:center;z-index:99}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .modal{position:fixed;inset:0;background:rgba(4,7,12,.72);display:flex;align-items:center;justify-content:center;padding:18px;z-index:80}
+  .modal .box{background:var(--card);border:1px solid var(--line);border-radius:16px;max-width:820px;width:100%;
+    max-height:86vh;overflow:auto;padding:18px 20px}
+  .modal h2{font-size:17px;margin-bottom:10px}
+  .modal h3{font-size:14px;color:var(--accent);margin:14px 0 5px}
+  .modal p,.modal li{font-size:13px;color:#cfdaea}
+  .modal ul{margin:4px 0 0;padding-left:20px}
+  .modal .close{position:sticky;top:0;float:right}
+  .badge{font-size:11px;padding:1px 7px;border-radius:6px;background:#22304a;color:#dbe9ff}
+  .win{font-size:22px;font-weight:800;letter-spacing:1px;color:var(--gold);text-align:center;padding:8px 0 2px}
+  .revtable{width:100%;border-collapse:collapse;font-size:13px}
+  .revtable th,.revtable td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+  .revtable th{color:var(--dim);font-weight:500;font-size:12px}
+  .kbd{font-family:ui-monospace,Consolas,monospace;background:#101520;border:1px solid var(--line);border-radius:5px;padding:0 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">卧底狼人杀 <small>白板模式 · 和栗之二次元大会</small></div>
+    <div class="spacer"></div>
+    <button class="btn sm" id="btnRules">怎么玩</button>
+    <a class="btn sm" href="index.html">回抽卡</a>
+    <a class="btn sm" href="battle.html">对战</a>
+  </div>
+
+  <!-- 未登录 -->
+  <div id="needLogin" class="card hidden">
+    <h2>先登录</h2>
+    <p class="dim">这个页面和抽卡共用同一个账号。先去 <a href="index.html">抽卡页</a> 登录，再回来。</p>
+  </div>
+
+  <!-- 大厅 -->
+  <div id="lobbyView" class="hidden">
+    <div class="grid2">
+      <div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <h2 style="margin:0">房间列表</h2>
+            <button class="btn sm" id="btnRefresh">刷新</button>
+          </div>
+          <div class="dim" style="font-size:12px;margin:6px 0 10px">公开房间都在这里；私密房间用房号 + 密码进。</div>
+          <div class="rooms" id="roomList"></div>
+          <div class="dim hidden" id="roomEmpty" style="padding:12px 0">现在还没有公开房间，建一个吧。</div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h2 style="margin-bottom:8px">建房间</h2>
+          <label class="f">房间名</label>
+          <input type="text" id="newName" maxlength="24" placeholder="例如：今晚第一把">
+          <div class="row" style="margin-top:10px">
+            <div style="flex:1">
+              <label class="f">人数上限</label>
+              <input type="number" id="newCap" min="3" max="12" value="6">
+            </div>
+            <div style="flex:1">
+              <label class="f">模式</label>
+              <select id="newMode"><option value="blank">白板模式（默认）</option></select>
+            </div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <label class="row" style="gap:6px;font-size:13px;color:var(--dim)">
+              <input type="checkbox" id="newPriv" style="width:auto"> 私密房间
+            </label>
+            <input type="password" id="newPass" maxlength="16" placeholder="密码" class="hidden" style="max-width:150px">
+          </div>
+          <button class="btn pri" id="btnCreate" style="width:100%;margin-top:12px">建房</button>
+        </div>
+        <div class="card">
+          <h2 style="margin-bottom:8px">用房号加入</h2>
+          <div class="row">
+            <input type="text" id="joinId" placeholder="房号" style="flex:1">
+            <input type="password" id="joinPass" placeholder="密码（有的话）" style="flex:1">
+            <button class="btn alt" id="btnJoin">加入</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 房间 -->
+  <div id="roomView" class="hidden">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="phase" id="roomName">—</div>
+          <div class="dim" style="font-size:12px" id="roomMeta">—</div>
+        </div>
+        <div class="row">
+          <button class="btn sm" id="btnSpec">观战</button>
+          <button class="btn sm danger" id="btnLeave">离开</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="phase" id="phaseTxt">—</div>
+        <div class="timer" id="phaseTimer"></div>
+      </div>
+      <div class="dim" id="phaseTip" style="font-size:12.5px;margin-top:4px"></div>
+    </div>
+
+    <div class="grid2" style="margin-top:12px">
+      <div>
+        <!-- 我的身份 -->
+        <div class="card" id="myCard">
+          <div class="row" style="justify-content:space-between">
+            <div>
+              <div class="dim" style="font-size:12px">我的身份</div>
+              <div style="font-size:17px;font-weight:700" id="myRole">—</div>
+            </div>
+            <div style="text-align:right">
+              <div class="dim" style="font-size:12px">我的词</div>
+              <div style="font-size:17px;font-weight:700;color:var(--accent2)" id="myWord">—</div>
+            </div>
+          </div>
+          <div class="dim" id="myInfo" style="font-size:12px;margin-top:6px"></div>
+        </div>
+
+        <!-- 出词 -->
+        <div class="card hidden" id="wordCard">
+          <h3 style="color:var(--gold)">你是天使 · 出两个词</h3>
+          <p class="dim" style="font-size:12.5px;margin:2px 0 8px">随便想两个词（动画 / 角色 / 地名都行）+ 一段提示。一个词会发给好人阵营、一个发给狼人阵营，你自己也不知道哪个发给哪边。</p>
+          <div class="row">
+            <input type="text" id="wA" maxlength="16" placeholder="词一" style="flex:1">
+            <input type="text" id="wB" maxlength="16" placeholder="词二" style="flex:1">
+          </div>
+          <input type="text" id="wHint" maxlength="40" placeholder="提示（例如：动画 / 2019 年 / 恋爱）" style="margin-top:8px">
+          <button class="btn pri" id="btnWord" style="width:100%;margin-top:10px">定下这两个词</button>
+        </div>
+
+        <!-- 描述 -->
+        <div class="card hidden" id="descCard">
+          <h3>描述你的词</h3>
+          <div class="dim" id="descWho" style="font-size:12.5px;margin-bottom:8px"></div>
+          <textarea id="descText" maxlength="120" placeholder="说一句就够了，别把词直接说破"></textarea>
+          <div class="row" style="margin-top:8px">
+            <button class="btn pri" id="btnDesc" style="flex:1">说完了</button>
+          </div>
+          <div class="dim" style="font-size:12px;margin-top:8px" id="saidList"></div>
+        </div>
+
+        <!-- 投票 -->
+        <div class="card hidden" id="voteCard">
+          <h3>投票淘汰一人</h3>
+          <div class="dim" style="font-size:12.5px;margin-bottom:8px" id="voteTip">平票就没人出局。</div>
+          <div class="pick" id="votePick"></div>
+        </div>
+
+        <!-- 夜晚 -->
+        <div class="card hidden" id="nightCard">
+          <h3 id="nightTitle">夜晚</h3>
+          <div class="dim" id="nightTip" style="font-size:12.5px;margin-bottom:8px"></div>
+          <div class="pick" id="nightPick"></div>
+          <div class="row hidden" id="witchRow" style="margin-top:10px">
+            <button class="btn" id="btnSave">用解药</button>
+            <button class="btn warn" id="btnPoison">用毒药</button>
+            <button class="btn alt" id="btnNoPotion">不用药</button>
+            <span class="dim" id="potionState" style="font-size:12px"></span>
+          </div>
+        </div>
+
+        <!-- 猎人 -->
+        <div class="card hidden" id="hunterCard">
+          <h3 style="color:var(--warn)">你被投票出局 · 猎人开枪</h3>
+          <div class="pick" id="hunterPick"></div>
+          <div class="row" style="margin-top:10px">
+            <textarea id="hunterWord" maxlength="80" placeholder="遗言（可不填）" style="flex:1;min-height:44px"></textarea>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn warn" id="btnShoot" style="flex:1">开枪</button>
+            <button class="btn" id="btnNoShoot">不开枪</button>
+          </div>
+        </div>
+
+        <!-- 猜词 -->
+        <div class="card hidden" id="guessCard">
+          <h3 style="color:var(--gold)">你是白板 · 猜两个词</h3>
+          <div class="dim" style="font-size:12.5px;margin-bottom:8px" id="guessTip">猜完由天使判定对不对；猜对了第三方胜利。</div>
+          <div class="row">
+            <input type="text" id="gA" maxlength="16" placeholder="词一" style="flex:1">
+            <input type="text" id="gB" maxlength="16" placeholder="词二" style="flex:1">
+          </div>
+          <button class="btn pri" id="btnGuess" style="width:100%;margin-top:10px">交给我猜的答案</button>
+        </div>
+
+        <!-- 天使裁决 -->
+        <div class="card hidden" id="judgeCard">
+          <h3 style="color:var(--gold)">天使裁决</h3>
+          <div class="dim" style="font-size:13px;margin:6px 0 10px" id="judgeTip"></div>
+          <div class="row">
+            <button class="btn pri" id="btnYes" style="flex:1">猜对了</button>
+            <button class="btn danger" id="btnNo" style="flex:1">猜错了</button>
+          </div>
+        </div>
+
+        <!-- 准备 / 房主控制 -->
+        <div class="card" id="waitCard">
+          <div class="row" style="justify-content:space-between">
+            <div>
+              <div class="dim" style="font-size:12px" id="waitHint">所有人准备后房主才能开始</div>
+              <div id="readyState" style="font-size:15px;font-weight:700">—</div>
+            </div>
+            <div class="row">
+              <button class="btn pri" id="btnReady">准备</button>
+              <button class="btn alt hidden" id="btnStart">开始游戏</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 结算 -->
+        <div class="card hidden" id="overCard">
+          <div class="win" id="winTxt">—</div>
+          <div class="dim" style="text-align:center;font-size:12.5px" id="winSub"></div>
+          <div style="margin-top:12px" id="reviewBox"></div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn pri" id="btnAgain" style="flex:1">准备下一把</button>
+          </div>
+          <div class="dim" style="font-size:12px;margin-top:6px">下一把要所有人重新准备，房主才能开。</div>
+        </div>
+
+        <!-- 房主设置 -->
+        <div class="card hidden" id="cfgCard">
+          <h3>房主设置</h3>
+          <div class="dim" style="font-size:12px;margin-bottom:8px">至少各 1 名村民、狼人、天使；白板与天使最多各 1 名；身份总数必须等于在座人数。</div>
+          <div class="row" id="roleNums"></div>
+          <div class="row" style="margin-top:10px">
+            <div style="flex:1"><label class="f">描述（秒/人）</label><input type="number" id="tDesc" min="10" max="180" value="30"></div>
+            <div style="flex:1"><label class="f">投票（秒）</label><input type="number" id="tVote" min="15" max="300" value="60"></div>
+            <div style="flex:1"><label class="f">夜晚（秒）</label><input type="number" id="tNight" min="15" max="300" value="60"></div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <div style="flex:1"><label class="f">女巫（秒）</label><input type="number" id="tWitch" min="15" max="300" value="60"></div>
+            <div style="flex:1"><label class="f">猎人（秒）</label><input type="number" id="tHunter" min="15" max="300" value="60"></div>
+            <div style="flex:1"><label class="f">猜词（秒）</label><input type="number" id="tGuess" min="15" max="300" value="60"></div>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <div style="flex:1"><label class="f">解药瓶数</label><input type="number" id="pSave" min="0" max="5" value="1"></div>
+            <div style="flex:1"><label class="f">毒药瓶数</label><input type="number" id="pPoison" min="0" max="5" value="1"></div>
+            <div style="flex:1;align-self:flex-end"><button class="btn alt" id="btnCfg" style="width:100%">保存设置</button></div>
+          </div>
+          <div class="dim" style="font-size:12px;margin-top:6px">没设身份和时间不能开始。</div>
+        </div>
+
+        <!-- 上一把 -->
+        <div class="card hidden" id="lastCard">
+          <h3>上一把</h3>
+          <div id="lastBox"></div>
+        </div>
+      </div>
+
+      <!-- 右侧：玩家 + 聊天 + 日志 -->
+      <div class="col">
+        <div class="card">
+          <h3 style="margin-bottom:8px">玩家 <span class="dim" id="seatCount" style="font-size:12px"></span></h3>
+          <div id="seatList"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:8px">聊天 <span class="dim" style="font-size:12px">只有死者和观战能聊</span></h3>
+          <div class="chat">
+            <div class="chatlist" id="chatList"></div>
+            <div class="row">
+              <input type="text" id="chatText" maxlength="120" placeholder="说点什么…" style="flex:1">
+              <button class="btn sm" id="btnChat">发</button>
+            </div>
+            <div class="hint" id="chatHint"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:8px">记录</h3>
+          <div class="logbox" id="logBox"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- 规则 -->
+<div class="modal hidden" id="rulesModal">
+  <div class="box">
+    <button class="btn sm close" id="btnRulesClose">关闭</button>
+    <h2>卧底狼人杀 · 怎么玩</h2>
+    <p class="dim" style="font-size:12.5px">默认「白板模式」。3 人起，房主建好房间后设身份与时间，所有人准备，房主才能开始。</p>
+
+    <h3>一、身份</h3>
+    <ul>
+      <li><b>好人方</b>：村民、预言家、猎人、女巫</li>
+      <li><b>狼人方</b>：狼人</li>
+      <li><b>第三方</b>：白板、天使</li>
+    </ul>
+    <p>至少各要有 1 名村民、1 名狼人、1 名天使，别的可以没有；白板和天使最多各 1 名。身份总数必须等于在座人数。</p>
+
+    <h3>二、开局</h3>
+    <ul>
+      <li>随机分配身份和座位，座位决定白天发言顺序。</li>
+      <li><b>只有白板、预言家、天使、女巫知道自己是谁</b>；猎人、狼人、村民都不知道自己是哪边的人 —— 只知道自己拿到的那个词。</li>
+      <li>天使随便想两个词 + 一段提示（动画 / 角色 / 地名 / 自定义都行）。</li>
+      <li>两个词一个给好人阵营、一个给坏人阵营；<b>天使自己也不知道哪边拿哪个词</b>，村民和狼人也不知道自己拿的是哪边。</li>
+    </ul>
+
+    <h3>三、白天</h3>
+    <ul>
+      <li>按座位顺序，每人描述自己拿到的词（默认 30 秒/人，最好提前想好说辞）。</li>
+      <li>描述完一起投票淘汰一人（默认 60 秒，平票就没人出局）。</li>
+    </ul>
+
+    <h3>四、夜晚</h3>
+    <p><b>上半夜</b>：女巫、白板、天使不能动；预言家可以查一人身份；村民、狼人、猎人各可选一人 —— 选择者是狼人，被选的人死；选择者是村民或猎人，<b>自己死</b>。</p>
+    <p><b>下半夜</b>：女巫看到当晚死亡名单，可以用解药救当晚的死者，或用毒药毒死一个活人，<b>一晚只能用一瓶</b>。解药、毒药默认各 1 瓶，房主可以改。其他人在第二天白天只知道死者是谁，不知道死因。</p>
+
+    <h3>五、结束与胜负</h3>
+    <ul>
+      <li>第一天白天 → 夜晚 → 第二天白天 …… 直到好人方或狼人方全部死亡。</li>
+      <li>若天使和白板都存活，白板可以猜两个词：<b>猜完由天使判定对不对</b>，猜对了第三方胜利。</li>
+      <li>否则：还有好人活着 → 好人胜；还有狼人活着 → 狼人胜。</li>
+      <li>结束后公布所有人的身份、两个词、以及白板猜的词；下一把需要<b>所有人重新准备</b>，房主才能开。</li>
+    </ul>
+
+    <h3>六、特殊规则</h3>
+    <ul>
+      <li>猎人若白天被投票出局，立刻进入猎杀环节：可以带走一人并留下遗言；其他身份死亡没有遗言。</li>
+      <li>聊天只有死者和观战能用；活着的玩家既看不到聊天，也不能发言。</li>
+      <li>除房主可设的时间外，其余行动默认 1 分钟。</li>
+      <li>每次该你行动都有音效提醒。</li>
+      <li>房主可以踢人、转让房主；房主不转让不能离开（离线 60 秒会自动转给下一位）。</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var API = (((document.querySelector('meta[name="gacha-api"]')||{}).content)||"").replace(/\/+$/,"");
+  function $(s){ return document.querySelector(s); }
+  function el(tag, cls, txt){ var d=document.createElement(tag); if(cls) d.className=cls; if(txt!=null) d.textContent=txt; return d; }
+  var ACCT = { token:"", user:null };
+  var ST = { room:null, id:0, chat:[], chatAfter:0, pollT:0, lastPh:"", lastTurn:0, sndOn:true };
+
+  function loadAcct(){
+    var keys = ["acgnGacha.acct","acgnBattle.acct","acgnWw.acct","acgnGacha.acct2","acgn.gacha.acct","acgnAcct"];
+    for (var i=0;i<keys.length;i++){
+      try{
+        var raw = localStorage.getItem(keys[i]); if(!raw) continue;
+        var o = JSON.parse(raw);
+        var tk = (o && (o.token||o.tk||o.t)) || "";
+        if (/^[a-f0-9]{48}$/i.test(String(tk))) { ACCT.token=String(tk).toLowerCase(); ACCT.user=(o.user||o.u||null); return true; }
+      }catch(e){}
+    }
+    return false;
+  }
+  function headers(){ var h={ "Content-Type":"application/json" }; if(ACCT.token) h.Authorization="Bearer "+ACCT.token; return h; }
+  function api(path, body){
+    var opt = { method: body===undefined ? "GET" : "POST", headers: headers() };
+    if (body!==undefined) opt.body = JSON.stringify(body||{});
+    return fetch(API+path, opt).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){ return { status:r.status, j:j||{} }; });
+    }).catch(function(){ return { status:0, j:{ error:"网络断了" } }; });
+  }
+  function toast(t){
+    var b=$("#toast"); b.textContent=t; b.classList.add("on");
+    clearTimeout(b._t); b._t=setTimeout(function(){ b.classList.remove("on"); }, 2600);
+  }
+
+  /* ---------- 音效 ---------- */
+  var AC=null;
+  function beep(freq, dur, vol){
+    try{
+      if(!ST.sndOn) return;
+      AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+      var o=AC.createOscillator(), g=AC.createGain();
+      o.type="sine"; o.frequency.value=freq||760;
+      g.gain.value=vol||0.05;
+      o.connect(g); g.connect(AC.destination);
+      var t0=AC.currentTime;
+      o.start(t0); g.gain.setValueAtTime(g.gain.value,t0);
+      g.gain.exponentialRampToValueAtTime(0.0001,t0+(dur||0.18));
+      o.stop(t0+(dur||0.18)+0.02);
+    }catch(e){}
+  }
+  function chime(){ beep(880,0.16,0.05); setTimeout(function(){ beep(1180,0.2,0.045); },140); }
+
+  /* ---------- 视图 ---------- */
+  function show(which){
+    ["needLogin","lobbyView","roomView"].forEach(function(id){ $("#"+id).classList.add("hidden"); });
+    $("#"+which).classList.remove("hidden");
+  }
+
+  function fmtLeft(until, now){
+    var s = Math.max(0, Math.ceil((Number(until||0)-Number(now||Date.now()))/1000));
+    var m = Math.floor(s/60), r = s%60;
+    return (m? m+":"+(r<10?"0":"")+r : r+"s");
+  }
+
+  /* ---------- 大厅 ---------- */
+  function loadRooms(){
+    return api("/api/ww/rooms").then(function(r){
+      if (r.status===401) { show("needLogin"); return; }
+      var list = (r.j && r.j.list) || [];
+      var box=$("#roomList"); box.innerHTML="";
+      $("#roomEmpty").classList.toggle("hidden", list.length>0);
+      list.forEach(function(x){
+        var d=el("div","room");
+        d.appendChild(el("b",null, x.name||("房间 "+x.id)));
+        var sub=el("div","dim");
+        sub.style.fontSize="12px"; sub.style.marginTop="4px";
+        var phTxt = {wait:"等待中",words:"天使出词",day:"白天",night:"夜晚",guess:"猜词",over:"已结束"}[x.phase]||x.phase;
+        sub.textContent = "#"+x.id+" · "+x.n+"/"+x.cap+" 人 · "+phTxt;
+        d.appendChild(sub);
+        d.onclick=function(){ doJoin(x.id,""); };
+        box.appendChild(d);
+      });
+    });
+  }
+
+  function doJoin(id, pass){
+    api("/api/ww/join", { id:Number(id), pass:pass||"" }).then(function(r){
+      if (!r.j.ok) { toast(r.j.error||"进不去"); return; }
+      ST.id = Number(r.j.id||id);
+      enterRoom();
+    });
+  }
+
+  function enterRoom(){
+    try{ localStorage.setItem("acgnWw.room", String(ST.id)); }catch(e){}
+    ST.chat = []; ST.chatAfter = 0; ST.lastPh="";
+    show("roomView");
+    poll();
+    startPoll();
+  }
+
+  function startPoll(){
+    clearInterval(ST.pollT);
+    ST.pollT = setInterval(poll, 1800);
+  }
+
+  /* ---------- 状态轮询 ---------- */
+  function poll(){
+    return api("/api/ww/state?id="+ST.id).then(function(r){
+      if (r.status===401){ show("needLogin"); clearInterval(ST.pollT); return; }
+      if (!r.j.ok || !r.j.room){
+        if (r.status===404 || /房间|进房间/.test(r.j.error||"")) { backLobby(); toast(r.j.error||"房间没了"); }
+        return;
+      }
+      ST.room = r.j.room;
+      ST.id = Number(r.j.room.id||ST.id);
+      render();
+      loadChat();
+    });
+  }
+
+  function backLobby(){
+    clearInterval(ST.pollT);
+    try{ localStorage.removeItem("acgnWw.room"); }catch(e){}
+    ST.id=0; ST.room=null;
+    show("lobbyView"); loadRooms();
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render(){
+    var r = ST.room; if (!r) return;
+    var me = r.mine || {};
+    var pls = r.players || [];
+    var seated = pls.filter(function(p){ return !p.spec; });
+
+    $("#roomName").textContent = r.name || ("房间 "+r.id);
+    $("#roomMeta").textContent = "#"+r.id+" · "+(r.priv?"私密房":"公开房")+" · "+seated.length+" 人在座 · "+(pls.length-seated.length)+" 人观战 · 房主 "+(nameOf(r.host));
+
+    var phTxt = {wait:"等待开始", words:"天使出词", day:"白天 · "+(r.sub==="desc"?"描述":r.sub==="vote"?"投票":r.sub==="hunter"?"猎人开枪":"") , night:"夜晚 · "+(r.sub==="witch"?"女巫行动":"上半夜"), guess:(r.sub==="judge"?"等天使判定":"白板猜词"), over:"本局结束"}[r.ph]||r.ph;
+    $("#phaseTxt").textContent = "第 "+(r.day||0)+" 天 · "+phTxt;
+    $("#phaseTimer").textContent = (r.until && r.now) ? fmtLeft(r.until, r.now) : "";
+    $("#phaseTip").textContent = tipFor(r);
+
+    /* 我的身份/词 */
+    $("#myRole").textContent = me.spec ? "观战" : (me.roleName || (me.role? me.role : "保密") || "保密");
+    $("#myWord").textContent = me.spec ? "—" : (r.word || (r.ph==="words"?"（还没出词）":"—"));
+    var bits = [];
+    if (me.seat) bits.push(me.seat+" 号位");
+    if (r.ph!=="wait" && r.ph!=="over") bits.push(me.alive?"活着":"已出局");
+    if (me.ready) bits.push("已准备");
+    if (r.hint) bits.push("天使提示：" + r.hint);
+    $("#myInfo").textContent = bits.join(" · ");
+
+    /* 出词 */
+    $("#wordCard").classList.toggle("hidden", !(r.ph==="words" && me.role==="angel" && !me.spec));
+
+    /* 描述 */
+    var canDesc = !!r.canDesc;
+    $("#descCard").classList.toggle("hidden", !(r.ph==="day" && r.sub==="desc" && !me.spec && (canDesc || Object.keys(r.said||{}).length)));
+    var turnP = pls.filter(function(p){ return p.seat===r.turnSeat; })[0];
+    $("#descWho").textContent = canDesc ? "轮到你了，说一句描述你的词" : ("现在轮到 "+(turnP? (turnP.seat+" 号 "+turnP.name) : "…") + " 描述");
+    $("#btnDesc").disabled = !canDesc;
+    var said = [];
+    Object.keys(r.said||{}).forEach(function(uid){
+      var p = pls.filter(function(x){ return String(x.uid)===String(uid); })[0];
+      said.push((p? (p.seat+" 号 "+p.name) : uid) + "：" + r.said[uid]);
+    });
+    $("#saidList").textContent = said.join("　|　");
+
+    /* 投票 */
+    var canVote = !!r.canVote;
+    $("#voteCard").classList.toggle("hidden", !(r.ph==="day" && r.sub==="vote" && !me.spec && canVote));
+    if (canVote){
+      var vp = $("#votePick"); vp.innerHTML="";
+      pls.filter(function(p){ return p.alive && !p.spec; }).forEach(function(p){
+        var d = el("div","p");
+        var voted = Object.keys(r.votes||{}).length;
+        d.textContent = p.seat+" 号 "+p.name+(p.uid===me.uid?"（我）":"");
+        if (r.votes && r.votes[me.uid]===p.uid) d.classList.add("sel");
+        d.onclick = function(){ act({op:"vote", target:p.uid}); };
+        vp.appendChild(d);
+      });
+      $("#voteTip").textContent = "已经投了 " + Object.keys(r.votes||{}).length + " 人 · 平票就没人出局";
+    }
+
+    /* 夜晚 */
+    var nightOn = (r.ph==="night" && !me.spec && me.alive);
+    $("#nightCard").classList.toggle("hidden", !nightOn);
+    if (nightOn){
+      var sub = r.sub;
+      $("#nightTitle").textContent = sub==="witch" ? "下半夜 · 女巫行动" : "上半夜";
+      var pickBox = $("#nightPick"); pickBox.innerHTML="";
+      if (sub==="witch"){
+        $("#nightTip").textContent = r.isWitch ? "解药救当晚死者，毒药毒活人，一晚只能用一瓶。" : "等女巫行动…";
+        $("#witchRow").classList.toggle("hidden", !r.isWitch);
+        if (r.isWitch){
+          $("#potionState").textContent = "剩余 解药 "+(r.potions?r.potions.save:0)+" · 毒药 "+(r.potions?r.potions.poison:0);
+        }
+      } else {
+        $("#witchRow").classList.add("hidden");
+        var mine = r.mine || {};
+        var role = me.role || "";
+        var need = (r.night && r.night.need) || [];
+        var done = (r.night && r.night.done) || [];
+        var myUid = Number(me.uid||0);
+        var iNeed = need.indexOf(myUid) >= 0 && done.indexOf(myUid) < 0;
+        if (!me.alive) $("#nightTip").textContent = "你已出局，看戏吧。";
+        else if (role==="witch"||role==="blank"||role==="angel") {
+          $("#nightTip").textContent = /witch/.test(role) ? "上半夜你不能动。" : (role==="blank"||role==="angel") ? "上半夜你不能动。" : "";
+          if (role==="witch"||role==="blank"||role==="angel") $("#nightTip").textContent = "上半夜你不能动，等后半夜。";
+        }
+        else if (!iNeed) $("#nightTip").textContent = "你已经动过了，等别人。";
+        else {
+          $("#nightTip").textContent = role==="seer" ? "查一个人的身份（他会不会死，第二天会知道）。"
+            : role==="wolf" ? "选一个人 —— 他今晚会死。"
+            : "选一个人 —— 你自己会死（村民/猎人夜里出手就是送命）。";
+          pls.filter(function(p){ return p.alive && !p.spec && p.uid!==me.uid; }).forEach(function(p){
+            var d = el("div","p"); d.textContent = p.seat+" 号 "+p.name;
+            d.onclick = function(){ act({op:"night", target:p.uid}); };
+            pickBox.appendChild(d);
+          });
+        }
+        if (r.seerResult){
+          $("#nightTip").textContent += " · 你查到 " + r.seerResult.seat + " 号 " + r.seerResult.name + " 是 " + (r.seerResult.roleName||r.seerResult.role);
+        }
+        if (r.isWitch) { $("#witchRow").classList.remove("hidden"); }
+        if (r.witchDead && r.witchDead.length){
+          $("#nightTip").textContent = "今晚死的人：" + r.witchDead.map(function(x){ return x.seat+" 号 "+x.name; }).join("、");
+        }
+      }
+    }
+
+    /* 女巫按钮 */
+    if (r.ph==="night" && r.sub==="witch" && r.isWitch && !me.spec && me.alive){
+      var dead = r.witchDead || [];
+      $("#btnSave").disabled = !(Number(r.potions&&r.potions.save)>0) || !dead.length;
+      $("#btnSave").onclick = function(){ if (dead.length) act({op:"witch", save:dead[0].uid}); };
+      $("#btnPoison").disabled = !(Number(r.potions&&r.potions.poison)>0);
+      $("#btnPoison").onclick = function(){ choosePoison(pls, me); };
+      $("#btnNoPotion").onclick = function(){ act({op:"witch"}); };
+    }
+
+    /* 猎人 */
+    var isHunter = !!r.isHunterShot;
+    $("#hunterCard").classList.toggle("hidden", !isHunter);
+    if (isHunter){
+      var hp = $("#hunterPick"); hp.innerHTML="";
+      pls.filter(function(p){ return p.alive && !p.spec && p.uid!==me.uid; }).forEach(function(p){
+        var d = el("div","p"); d.textContent = p.seat+" 号 "+p.name;
+        d.onclick = function(){
+          Array.prototype.forEach.call(hp.children, function(c){ c.classList.remove("sel"); });
+          d.classList.add("sel"); hp.dataset.uid = p.uid;
+        };
+        hp.appendChild(d);
+      });
+    }
+
+    /* 猜词 */
+    $("#guessCard").classList.toggle("hidden", !r.canGuess);
+    /* 天使裁决 */
+    $("#judgeCard").classList.toggle("hidden", !r.isJudge);
+    if (r.isJudge && r.guess){
+      $("#judgeTip").textContent = "白板猜的是「" + r.guess.a + "」和「" + r.guess.b + "」。对了吗？";
+    }
+
+    /* 等待/准备/开始 */
+    var waitOn = (r.ph==="wait");
+    $("#waitCard").classList.toggle("hidden", !waitOn);
+    if (waitOn){
+      $("#btnReady").classList.toggle("hidden", !!me.spec);
+      $("#btnReady").textContent = me.ready ? "取消准备" : "准备";
+      $("#readyState").textContent = me.spec ? "你在观战" : (me.ready ? "你已准备" : "你还没准备");
+      var allReady = seated.length>0 && seated.every(function(p){ return p.ready; });
+      var isHost = Number(r.host)===Number(me.uid);
+      $("#btnStart").classList.toggle("hidden", !isHost);
+      $("#btnStart").disabled = !(allReady && seated.length>=3);
+      $("#waitHint").textContent = isHost
+        ? (seated.length<3 ? "至少要 3 个人才能开始" : (allReady ? "都准备好了，可以开始" : "还有人没准备"))
+        : "所有人准备后房主才能开始";
+    }
+
+    /* 结算 */
+    var overOn = (r.ph==="over");
+    $("#overCard").classList.toggle("hidden", !overOn);
+    if (overOn){
+      $("#winTxt").textContent = r.winText || "结束";
+      $("#winSub").textContent = "";
+      renderReview($("#reviewBox"), { roles: pls.map(function(p){ return {seat:p.seat,name:p.name,role:p.role,roleName:p.roleName,alive:p.alive,spec:p.spec}; }), words: r.words, guess: r.guess, deaths: r.deaths });
+    }
+
+    /* 上一把（重置后还能看） */
+    var lastOn = (r.ph==="wait" && r.last);
+    $("#lastCard").classList.toggle("hidden", !lastOn);
+    if (lastOn){
+      $("#lastBox").innerHTML = "";
+      var t = el("div","dim"); t.style.fontSize="12px"; t.style.marginBottom="6px";
+      t.textContent = (r.last.winText||"") + " · 共 " + (r.last.day||0) + " 天";
+      $("#lastBox").appendChild(t);
+      renderReview($("#lastBox"), r.last);
+    }
+
+    /* 房主设置 */
+    var cfgOn = (waitOn && Number(r.host)===Number(me.uid));
+    $("#cfgCard").classList.toggle("hidden", !cfgOn);
+    if (cfgOn) fillCfg(r.cfg, seated.length);
+
+    /* 玩家列表 */
+    var sl = $("#seatList"); sl.innerHTML="";
+    $("#seatCount").textContent = "("+seated.length+" 在座"+(pls.length-seated.length? " / "+(pls.length-seated.length)+" 观战":"")+")";
+    pls.slice().sort(function(a,b){ return (a.spec?1000:a.seat)-(b.spec?1000:b.seat); }).forEach(function(p){
+      var d = el("div","seat"+(p.alive?"":" dead")+(p.uid===me.uid?" me":"")+(p.seat===r.turnSeat&&r.ph==="day"&&r.sub==="desc"?" turn":""));
+      d.appendChild(el("div","no", p.spec?"观":(p.seat+"号")));
+      var mid = el("div");
+      var nm = el("div","nm", p.name + (p.uid===me.uid?"（我）":"") + (p.host?" 👑":""));
+      mid.appendChild(nm);
+      var sub2 = el("div","dim"); sub2.style.fontSize="11.5px";
+      var st2 = [];
+      if (p.roleName) st2.push(p.roleName);
+      if (!p.alive) st2.push("已出局");
+      sub2.textContent = st2.join(" · ");
+      mid.appendChild(sub2);
+      d.appendChild(mid);
+      var right = el("div","st");
+      if (p.spec) right.appendChild(el("span","tag","观战"));
+      else if (r.ph==="wait") right.appendChild(el("span","tag"+((p.ready)?" on":""), p.ready?"已准备":"未准备"));
+      if (!p.alive && !p.spec) right.appendChild(el("span","tag","出局"));
+      var isHost = Number(r.host)===Number(me.uid);
+      if (isHost && p.uid!==me.uid && r.ph==="wait"){
+        var kb = el("button","btn sm danger","踢"); kb.onclick=function(){ if(confirm("踢掉 "+p.name+"？")) api("/api/ww/kick",{uid:p.uid}).then(function(x){ if(!x.j.ok) toast(x.j.error||"失败"); poll(); }); };
+        right.appendChild(kb);
+        var hb = el("button","btn sm","转让"); hb.onclick=function(){ if(confirm("把房主转给 "+p.name+"？")) api("/api/ww/host",{to:p.uid}).then(function(x){ if(!x.j.ok) toast(x.j.error||"失败"); poll(); }); };
+        right.appendChild(hb);
+      }
+      d.appendChild(right);
+      sl.appendChild(d);
+    });
+
+    /* 日志 */
+    var lb = $("#logBox"); lb.innerHTML="";
+    (r.log||[]).slice().reverse().forEach(function(x){
+      var d = el("div");
+      var t = el("span","t", new Date(x.t||Date.now()).toLocaleTimeString("zh-CN",{hour12:false}).slice(0,8));
+      d.appendChild(t); d.appendChild(document.createTextNode(x.s||""));
+      lb.appendChild(d);
+    });
+
+    /* 观战按钮 */
+    $("#btnSpec").textContent = me.spec ? "坐回座位" : "观战";
+
+    /* 音效 & 提示 */
+    var phKey = r.ph+"|"+(r.sub||"");
+    if (ST.lastPh && ST.lastPh!==phKey) chime();
+    ST.lastPh = phKey;
+    if (r.canDesc || r.canVote || r.canGuess || r.isJudge || r.isHunterShot) {
+      if (ST.lastTurn !== phKey+"|"+(r.day||0)+"|"+(r.sub||"")) { ST.lastTurn = phKey+"|"+(r.day||0)+"|"+(r.sub||""); chime(); }
+    }
+  }
+
+  function nameOf(uid){
+    var r = ST.room; if(!r) return "—";
+    var p = (r.players||[]).filter(function(x){ return Number(x.uid)===Number(uid); })[0];
+    return p ? p.name : ("uid "+uid);
+  }
+
+  function tipFor(r){
+    switch(r.ph){
+      case "wait": return "等人齐、全部准备后，房主点开始。";
+      case "words": return "天使在想两个词，其他人先想好怎么说。";
+      case "day": return r.sub==="desc" ? "按座位顺序描述自己拿到的词，别说破。" : r.sub==="vote" ? "投票淘汰一人，平票没人出局。" : (r.sub==="hunter" ? "猎人开枪中…" : "");
+      case "night": return r.sub==="witch" ? "下半夜，女巫行动。" : "上半夜：预言家查人，村民/狼人/猎人各选一人。";
+      case "guess": return r.sub==="judge" ? "白板已经猜了，等天使判定对不对。" : "天使和白板都还活着 —— 白板可以猜两个词。";
+      case "over": return "本局结束，所有身份和词都公开了。所有人重新准备，房主可以开下一把。";
+      default: return "";
+    }
+  }
+
+  function renderReview(box, data){
+    var d = data || {};
+    var words = d.words || {};
+    var head = el("div","dim"); head.style.fontSize="12.5px"; head.style.marginBottom="6px";
+    head.textContent = "好人词：「"+(words.good||"?")+"」　坏人词：「"+(words.bad||"?")+"」"+(words.hint? ("　提示："+words.hint) : "");
+    box.appendChild(head);
+    if (d.guess){
+      var g = el("div"); g.style.fontSize="12.5px"; g.style.marginBottom="6px";
+      g.style.color = d.guess.ok ? "var(--accent2)" : "var(--bad)";
+      g.textContent = "白板猜：「"+d.guess.a+"」/「"+d.guess.b+"」" + (d.guess.ok==null? "（未判定）" : d.guess.ok? " —— 猜对了" : " —— 猜错了");
+      box.appendChild(g);
+    }
+    var tb = el("table","revtable");
+    var th = el("tr");
+    ["号","玩家","身份","状态"].forEach(function(t){ th.appendChild(el("th",null,t)); });
+    tb.appendChild(th);
+    (d.roles||[]).forEach(function(p){
+      var tr = el("tr");
+      tr.appendChild(el("td",null, String(p.seat||"")));
+      tr.appendChild(el("td",null, p.name||""));
+      var td2 = el("td"); var sp = el("span","tag", p.roleName||p.role||"—");
+      var camp = {"村民":"good","预言家":"good","猎人":"good","女巫":"good","狼人":"wolf","白板":"third","天使":"third"}[p.roleName||p.role]||"";
+      if (camp==="wolf") sp.className="tag wolf"; else if (camp==="third") sp.className="tag third";
+      td2.appendChild(sp); tr.appendChild(td2);
+      tr.appendChild(el("td",null, p.spec? "观战" : (p.alive? "存活":"出局")));
+      tb.appendChild(tr);
+    });
+    box.appendChild(tb);
+    if (d.deaths && d.deaths.length){
+      var dl = el("div","dim"); dl.style.fontSize="12px"; dl.style.marginTop="6px";
+      dl.textContent = "死亡顺序：" + d.deaths.map(function(x){ return (x.seat||"")+"号 "+x.name+"（"+(x.role? (x.role):"")+"）"; }).join("、");
+      box.appendChild(dl);
+    }
+  }
+
+  function fillCfg(cfg, seats){
+    if (!cfg) return;
+    var rl = cfg.roles||{};
+    var box = $("#roleNums");
+    if (!box.dataset.built){
+      var names = { villager:"村民", seer:"预言家", hunter:"猎人", witch:"女巫", wolf:"狼人", blank:"白板", angel:"天使" };
+      Object.keys(names).forEach(function(k){
+        var w = el("div"); w.style.minWidth="86px";
+        var lab = el("label","f", names[k] + (k==="blank"||k==="angel"?"（最多1）":""));
+        var inp = el("input"); inp.type="number"; inp.min="0"; inp.max = (k==="blank"||k==="angel")?"1":"12";
+        inp.id = "r_"+k; inp.value = Number(rl[k]||0);
+        w.appendChild(lab); w.appendChild(inp); box.appendChild(w);
+      });
+      box.dataset.built = "1";
+    }
+    Object.keys(rl).forEach(function(k){ var i=$("#r_"+k); if(i) i.value = Number(rl[k]||0); });
+    $("#tDesc").value = cfg.tDesc; $("#tVote").value = cfg.tVote; $("#tNight").value = cfg.tNight;
+    $("#tWitch").value = cfg.tWitch; $("#tHunter").value = cfg.tHunter; $("#tGuess").value = cfg.tGuess;
+    $("#pSave").value = cfg.potionSave; $("#pPoison").value = cfg.potionPoison;
+    var tot = 0; Object.keys(rl).forEach(function(k){ tot += Number(rl[k]||0); });
+    var tip = document.getElementById("cfgSum");
+    if (!tip){ tip = el("div","dim"); tip.id="cfgSum"; tip.style.fontSize="12px"; tip.style.marginTop="6px"; $("#cfgCard").appendChild(tip); }
+    tip.textContent = "身份总数 " + tot + " / 在座 " + seats + " 人" + (tot===seats? " ✓":"（必须相等）");
+  }
+
+  /* ---------- 动作 ---------- */
+  function act(body){
+    return api("/api/ww/act", body).then(function(r){
+      if (!r.j.ok){ toast(r.j.error||"不行"); }
+      else chime();
+      poll();
+      return r;
+    });
+  }
+
+  function choosePoison(pls, me){
+    var box = $("#nightPick"); box.innerHTML="";
+    $("#nightTip").textContent = "选一个人毒死他（点一下就生效）：";
+    pls.filter(function(p){ return p.alive && !p.spec && p.uid!==me.uid; }).forEach(function(p){
+      var d = el("div","p"); d.textContent = p.seat+" 号 "+p.name;
+      d.onclick = function(){ act({op:"witch", poison:p.uid}); };
+      box.appendChild(d);
+    });
+  }
+
+  /* ---------- 聊天 ---------- */
+  function loadChat(){
+    var r = ST.room; if (!r) return;
+    api("/api/ww/chat?id="+ST.id+"&after="+ST.chatAfter).then(function(x){
+      if (!x.j || !x.j.ok) return;
+      var blocked = !!x.j.blocked;
+      $("#chatHint").textContent = blocked ? "活着的人看不到聊天，也不能发言。" : "只有死者和观战能发言。";
+      $("#chatText").disabled = blocked;
+      $("#btnChat").disabled = blocked;
+      var list = x.j.list || [];
+      if (list.length){
+        list.forEach(function(m){ ST.chat.push(m); if (m.id) ST.chatAfter = Math.max(ST.chatAfter, Number(m.id)); });
+        if (ST.chat.length>300) ST.chat = ST.chat.slice(-300);
+        renderChat();
+      } else if (blocked && ST.chat.length===0){
+        renderChat();
+      }
+    });
+  }
+  function renderChat(){
+    var box = $("#chatList"); box.innerHTML="";
+    if (!ST.chat.length){ box.appendChild(el("div","dim","还没有人说话")); return; }
+    ST.chat.forEach(function(m){
+      var d = el("div","m");
+      d.appendChild(el("b",null, m.name||("uid "+(m.uid||""))));
+      d.appendChild(document.createTextNode(m.text||""));
+      var tm = new Date(Number(m.ts||m.t||Date.now())).toLocaleTimeString("zh-CN",{hour12:false}).slice(0,5);
+      d.appendChild(el("span","tm", tm));
+      box.appendChild(d);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  /* ---------- 事件 ---------- */
+  function bind(){
+    $("#btnRules").onclick = function(){ $("#rulesModal").classList.remove("hidden"); };
+    $("#btnRulesClose").onclick = function(){ $("#rulesModal").classList.add("hidden"); };
+    $("#rulesModal").onclick = function(e){ if (e.target === this) this.classList.add("hidden"); };
+
+    $("#btnRefresh").onclick = function(){ loadRooms(); };
+    $("#newPriv").onchange = function(){ $("#newPass").classList.toggle("hidden", !this.checked); };
+    $("#btnCreate").onclick = function(){
+      var body = { name:$("#newName").value.trim(), cap:Number($("#newCap").value)||6, priv:$("#newPriv").checked, pass:$("#newPass").value };
+      api("/api/ww/create", body).then(function(r){
+        if (!r.j.ok){ toast(r.j.error||"建房失败"); return; }
+        ST.id = Number(r.j.id); enterRoom();
+      });
+    };
+    $("#btnJoin").onclick = function(){ doJoin($("#joinId").value.trim(), $("#joinPass").value); };
+    $("#joinId").addEventListener("keydown", function(e){ if(e.key==="Enter") $("#btnJoin").click(); });
+
+    $("#btnLeave").onclick = function(){
+      if (!confirm("确定离开房间？")) return;
+      api("/api/ww/leave", {}).then(function(r){
+        if (!r.j.ok){ toast(r.j.error||"走不了"); return; }
+        backLobby();
+      });
+    };
+    $("#btnSpec").onclick = function(){
+      var me = (ST.room&&ST.room.mine)||{};
+      api("/api/ww/spec", { spec: !me.spec }).then(function(r){ if(!r.j.ok) toast(r.j.error||"切不了"); poll(); });
+    };
+    $("#btnReady").onclick = function(){
+      var me = (ST.room&&ST.room.mine)||{};
+      api("/api/ww/ready", { ready: !me.ready }).then(function(r){ if(!r.j.ok) toast(r.j.error||"失败"); poll(); });
+    };
+    $("#btnStart").onclick = function(){
+      api("/api/ww/start", {}).then(function(r){ if(!r.j.ok) toast(r.j.error||"开不了"); poll(); });
+    };
+    $("#btnWord").onclick = function(){
+      var a=$("#wA").value.trim(), b=$("#wB").value.trim(), hint=$("#wHint").value.trim();
+      if (!a||!b||a===b){ toast("两个词都要填，而且不能一样"); return; }
+      api("/api/ww/word", { a:a, b:b, hint:hint }).then(function(r){ if(!r.j.ok) toast(r.j.error||"失败"); else { chime(); poll(); } });
+    };
+    $("#btnDesc").onclick = function(){
+      var t = $("#descText").value.trim();
+      if (!t){ toast("说一句吧"); return; }
+      act({ op:"desc", text:t }).then(function(r){ if (r.j.ok) $("#descText").value=""; });
+    };
+    $("#btnShoot").onclick = function(){
+      var uid = Number($("#hunterPick").dataset.uid||0);
+      if (!uid){ toast("先选一个人"); return; }
+      act({ op:"shoot", target:uid, text:$("#hunterWord").value.trim() });
+    };
+    $("#btnNoShoot").onclick = function(){ act({ op:"noshoot", text:$("#hunterWord").value.trim() }); };
+    $("#btnGuess").onclick = function(){
+      var a=$("#gA").value.trim(), b=$("#gB").value.trim();
+      if (!a||!b){ toast("两个词都要填"); return; }
+      act({ op:"guess", a:a, b:b });
+    };
+    $("#btnYes").onclick = function(){ act({ op:"judge", ok:true }); };
+    $("#btnNo").onclick = function(){ act({ op:"judge", ok:false }); };
+    $("#btnAgain").onclick = function(){
+      api("/api/ww/ready", { ready:true }).then(function(r){
+        if (!r.j.ok) toast(r.j.error||"失败");
+        else { toast("已准备，等其他人"); chime(); }
+        poll();
+      });
+    };
+    $("#btnChat").onclick = function(){
+      var t = $("#chatText").value.trim(); if (!t) return;
+      api("/api/ww/chat", { text:t }).then(function(r){
+        if (!r.j.ok){ toast(r.j.error||"发不出去"); return; }
+        $("#chatText").value=""; loadChat();
+      });
+    };
+    $("#chatText").addEventListener("keydown", function(e){ if(e.key==="Enter") $("#btnChat").click(); });
+    $("#btnCfg").onclick = function(){
+      var cfg = { roles:{}, tDesc:Number($("#tDesc").value), tVote:Number($("#tVote").value), tNight:Number($("#tNight").value),
+        tWitch:Number($("#tWitch").value), tHunter:Number($("#tHunter").value), tGuess:Number($("#tGuess").value),
+        potionSave:Number($("#pSave").value), potionPoison:Number($("#pPoison").value) };
+      ["villager","seer","hunter","witch","wolf","blank","angel"].forEach(function(k){
+        var i = $("#r_"+k); cfg.roles[k] = i? Number(i.value)||0 : 0;
+      });
+      api("/api/ww/cfg", { cfg:cfg }).then(function(r){
+        if (!r.j.ok) toast(r.j.error||"存不了"); else { toast("设置已存"); chime(); }
+        poll();
+      });
+    };
+  }
+
+  /* ---------- 启动 ---------- */
+  function boot(){
+    bind();
+    if (!loadAcct()){ show("needLogin"); return; }
+    var rid = 0;
+    try{ rid = Number(localStorage.getItem("acgnWw.room")||0); }catch(e){}
+    if (rid){
+      ST.id = rid;
+      api("/api/ww/state?id="+rid).then(function(r){
+        if (r.j && r.j.ok && r.j.room){ show("roomView"); poll(); startPoll(); }
+        else { backLobby(); }
+      });
+    } else {
+      show("lobbyView"); loadRooms();
+    }
+    setInterval(function(){ if (!$("#roomView").classList.contains("hidden") && ST.room && ST.room.until) {
+      $("#phaseTimer").textContent = fmtLeft(ST.room.until, Date.now());
+    }}, 500);
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

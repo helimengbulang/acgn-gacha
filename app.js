@@ -218,8 +218,9 @@
   let pulling = false;
   function drawBusy(on) {
     pulling = on;
-    const b1 = $("#draw1"), b10 = $("#draw10"), b100 = $("#draw100"), b1k = $("#draw1000");
-    if (on) { if (b1) b1.disabled = true; if (b10) b10.disabled = true; if (b100) b100.disabled = true; if (b1k) b1k.disabled = true; }
+    /* patch149：抽卡期间连「一万抽」一起禁用 */
+    const b1 = $("#draw1"), b10 = $("#draw10"), b100 = $("#draw100"), b1k = $("#draw1000"), b10k = $("#draw10000");
+    if (on) { if (b1) b1.disabled = true; if (b10) b10.disabled = true; if (b100) b100.disabled = true; if (b1k) b1k.disabled = true; if (b10k) b10k.disabled = true; }
     else renderStat();
   }
   async function doPull(n) {
@@ -250,7 +251,8 @@
       let got = null;
       if (ACCT.token) {
         try {
-          const res = await api("/api/pull", { n }, n >= 1000 ? 45000 : 8000);
+          /* patch149：一万抽要给足时间（服务端要写一万行） */
+          const res = await api("/api/pull", { n }, n >= 10000 ? 120000 : (n >= 1000 ? 45000 : 8000));
           got = res.cards;
           applyLevel(res.stats);
           /* 本地图鉴已经按返回的卡自己更新了，把「服务器抽数」标成最新，
@@ -284,8 +286,14 @@
         /* 100 连抽不逐张翻牌：N 卡直接进图鉴，只把 R 以上拿去翻（主人 2026-12-05 定） */
         const cnt = { N: 0, R: 0, SR: 0, SSR: 0, UR: 0 };
         out.forEach(r => { cnt[r.card.tier] = (cnt[r.card.tier] || 0) + 1; });
-        const show = out.filter(r => r.card.tier !== "N");
-        toast(n + " 抽：SSR " + cnt.SSR + " · SR " + cnt.SR + " · R " + cnt.R + " · N " + cnt.N + "（N 不翻牌）");
+        /* patch149：一万抽 N、R 都不翻牌，只把 SR / SSR / UR 拿去翻 */
+        const big = n >= 10000;
+        const show = big
+          ? out.filter(r => r.card.tier === "SR" || r.card.tier === "SSR" || r.card.tier === "UR")
+          : out.filter(r => r.card.tier !== "N");
+        toast(big
+          ? ("一万抽：UR " + cnt.UR + " · SSR " + cnt.SSR + " · SR " + cnt.SR + "（R " + cnt.R + " 和 N " + cnt.N + " 直接进图鉴，不翻牌）")
+          : (n + " 抽：SSR " + cnt.SSR + " · SR " + cnt.SR + " · R " + cnt.R + " · N " + cnt.N + "（N 不翻牌）"));
         if (show.length) stageStart(show);
         else { stage.list = show; stage.i = 0; stage.open = false; $("#stage").hidden = true; renderGrid(show); }
       } else {
@@ -912,6 +920,15 @@
     $("#draw10").disabled = S.quota < 10;
     $("#draw100").disabled = S.quota < 100;
     if ($("#draw1000")) $("#draw1000").disabled = S.quota < 1000;
+    /* patch149：一万抽 = 消耗 10000 次 + LV3 及以上 */
+    if ($("#draw10000")) {
+      const lvNow = Number(S.lv || 0);
+      const btn = $("#draw10000");
+      btn.disabled = S.quota < 10000 || lvNow < 3;
+      btn.title = lvNow < 3
+        ? "一万抽要 LV3（累计 10 万分）才解锁，当前 LV" + (lvNow || 1)
+        : (S.quota < 10000 ? "可抽次数不到 10000（每分钟回 10 次，上限 10000）" : "消耗 10000 次 · N 和 R 不翻牌");
+    }
     const lvEl = $("#statLv");
     if (lvEl) {
       lvEl.textContent = "LV" + (S.lv || 0);
@@ -929,6 +946,7 @@
   $("#draw10").addEventListener("click", () => doPull(10));
   $("#draw100").addEventListener("click", () => doPull(100));
   if ($("#draw1000")) $("#draw1000").addEventListener("click", () => doPull(1000));
+  if ($("#draw10000")) $("#draw10000").addEventListener("click", () => doPull(10000));
   /* ---------- 市场（patch137）：抽数当货币，碎片买卖 ---------- */
   const MKT = { price: 1, open: false, sess: null, next: 0, hist: [], timer: 0, tick: 0, busy: false };
   const MKT_WIN = [[12, 16], [17, 20], [21, 23]];

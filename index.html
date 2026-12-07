@@ -6,7 +6,7 @@
 <!-- 后端地址：留空 = 同源（本机 server.mjs / 自建机）。用 Cloudflare Worker 时填 https://xxx.workers.dev 或自己的域名 -->
 <meta name="gacha-api" content="https://acgn-api.758677567.workers.dev">
 <title>ACGN抽抽卡</title>
-<link rel="stylesheet" href="style.css?v=127">
+<link rel="stylesheet" href="style.css?v=128">
 </head>
 <body>
 
@@ -55,10 +55,12 @@
       <button id="draw10" class="btn alt">抽 10 次</button>
       <button id="draw100" class="btn alt">抽 100 次</button>
       <button id="draw1000" class="btn alt">抽 1000 次</button>
+      <!-- patch149：一万抽（LV3 解锁，N/R 不翻牌） -->
+      <button id="draw10000" class="btn alt" title="LV3 解锁">一万抽</button>
       <button id="redeemBtn" class="btn ghost">接收赠卡</button>
     </div>
 
-    <div class="rates">纯随机：22 万张全在一个池子里，没有概率　｜　十张同卡 → 合成一张高一阶　｜　回抽：R +1 / SR +10 / SSR +100 / UR +10000 次　｜　等级：LV1 1 分 · LV2 1万 · LV3 10万 · LV4 100万（之后每级 ×10），每升一级送 1 万抽，积分每满 10 万分再送 1 万抽　｜　首次登录送 2000 次，首次上传头像再送 1000 次</div>
+    <div class="rates">纯随机：22 万张全在一个池子里，没有概率　｜　十张同卡 → 合成一张高一阶　｜　回抽：R +1 / SR +10 / SSR +100 / UR +10000 次　｜　等级：LV1 1 分 · LV2 1万 · LV3 10万 · LV4 100万（之后每级 ×10），每升一级送 1 万抽，积分每满 10 万分再送 1 万抽　｜　首次登录送 2000 次，首次上传头像再送 1000 次　｜　一万抽：LV3 解锁，一次消耗 10000 次，N 卡和 R 卡不翻牌，只翻 SR / SSR / UR</div>
 
     <div id="result" class="grid results"></div>
 
@@ -349,7 +351,7 @@
 
 <div id="toast"></div>
 
-<script src="boot.js?v=127"></script>
+<script src="boot.js?v=128"></script>
 <a id="rulesLink" href="rules.html" target="_blank" rel="noopener" style="position:fixed;right:18px;bottom:18px;z-index:80;display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:999px;border:1px solid #d9c48a;background:#fffdf7;color:#8a6d16;font:600 13.5px/1 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(120,95,20,.16)">📖 规则 · 卡牌</a>
 <!-- patch131: 进页面公告 -->
 <style>

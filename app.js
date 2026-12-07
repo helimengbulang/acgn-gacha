@@ -338,6 +338,17 @@
   /* ---------- 图片多源 ----------
      国内直连 api.bgm.tv / lain.bgm.tv 经常拉不动，按顺序换源：
      ①官方接口 → ②wsrv.nl(带 webp 压缩) → ③images.weserv.nl，全挂了才显示首字占位。 */
+  /* patch170：1008 张预烤缩略图已灌进 worker 的 KV（同源 /t/<id>.webp），
+     先拉一份 id 清单，命中就优先同源直出 —— 比 GitHub 烤图仓（单张 400–800ms）快得多。 */
+  var LOCAL_IDS = null;
+  (function () {
+    try {
+      fetch("t/_ids.json", { cache: "force-cache" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (a) { if (a && a.length) { var s = Object.create(null); for (var i = 0; i < a.length; i++) s[a[i]] = 1; LOCAL_IDS = s; } })
+        .catch(function () {});
+    } catch (e) {}
+  })();
   function artSrcs(id, size, w, tier) {
     const path = "api.bgm.tv%2Fv0%2Fcharacters%2F" + id + "%2Fimage%3Ftype%3D" + size;
     /* 图床缩略图越小出得越快（实测 12 张冷启动：w=120 中位 4.9s、w=180 中位 12.3s、
@@ -357,7 +368,8 @@
        国内直连可用、且有正常的 HTTP 缓存 —— 网格小图先走它，命中就完全不用等图床。
        仓库里没有的（还没烤到 / 该 id 无图）会立刻 404，error 里自动落到下一个源。 */
     const baked = (px <= 200) ? ["https://helimengbulang.github.io/acgn-img-" + "abc".charAt(id % 3) + "/t/" + id + ".webp"] : [];
-    return baked.concat(local).concat([
+    var localKV = (LOCAL_IDS && LOCAL_IDS[id] && px <= 400) ? ["t/" + id + ".webp"] : [];
+    return localKV.concat(baked).concat(local).concat([
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68",
       "https://wsrv.nl/?url=" + path + "&output=webp&w=" + px + "&q=68&_r=" + rnd,
       "https://images.weserv.nl/?url=" + path + "&w=" + px + "&q=72",
@@ -1675,20 +1687,29 @@
   }
 
   /* 服务器持有表 → 本地存档（[card, tier, n]） */
+  /* patch171：合并式写入 —— 服务端返回空/缺字段时绝不清掉本地收藏；同卡多阶保留 */
   function applyOwned(list) {
-    S.owned = {};
-    (list || []).forEach(row => {
-      const id = row[0], tier = row[1] | 0, n = row[2] | 0;
-      if (!n) return;
-      const c = zeroC();
-      c[tier] = n;
-      S.owned[id] = { c, t: Date.now() };
+    if (!Array.isArray(list)) return 0;
+    if (!S.owned) S.owned = {};
+    let changed = 0;
+    list.forEach(row => {
+      if (!row || row.length < 3) return;
+      const id = Number(row[0]), tier = row[1] | 0, n = row[2] | 0;
+      if (!id || !n || tier < 0 || tier > 4) return;
+      const old = S.owned[id];
+      if (old && old.c) {
+        if ((old.c[tier] | 0) >= n) return;
+        old.c[tier] = n; old.t = Date.now(); changed++;
+      } else {
+        const c = zeroC(); c[tier] = n; S.owned[id] = { c: c, t: Date.now() }; changed++;
+      }
     });
-    save(); renderStat(); renderDex();
+    if (changed) { save(); try { renderStat(); } catch (e) {} try { renderDex(); } catch (e) {} }
+    return changed;
   }
 
   /* 本地存档 → 服务端：同卡同阶取较大张数。老号只在浏览器里抽过的卡，换设备登录后靠这一步补齐。 */
-  async function pushLocalOwned() {
+  async function pushLocalOwned(force) { /* patch171 */
     if (!ACCT.token) return 0;
     const ids = Object.keys(S.owned || {});
     if (!ids.length) return 0;
@@ -1696,7 +1717,7 @@
     const store = "acgn.sync.v1";
     let done = {};
     try { done = JSON.parse(localStorage.getItem(store) || "{}") || {}; } catch (e) { done = {}; }
-    if (ukey && done[ukey]) return 0;
+    if (ukey && done[ukey] && !force) return 0; /* patch171 */
     const rows = [];
     for (const id of ids) {
       const c = tcOf(id);
@@ -1721,7 +1742,12 @@
       /* 只有「本地没有图鉴数据」或「人在图鉴页且抽数对不上」才拉整份 owned。
          以前每次抽完都会重新拉一遍（大号 6 万张 = 6 万行读），D1 免费额度就是这么被打满的。 */
       const onDex = (() => { const v = $("#view-dex"); return !!(v && v.classList.contains("on")); })();
-      const needFull = !S.owned || !Object.keys(S.owned).length || (pullsNow !== seen && onDex);
+      /* patch171：老 origin 的存档救回 —— 带 ?sync=1 打开就强制把本地收藏推上云 */
+      if (/[?&]sync=1/.test(location.search) && !window.__gc171Sync) {
+        window.__gc171Sync = 1;
+        try { await pushLocalOwned(true); } catch (e) {}
+      }
+      const needFull = (!S.owned || !Object.keys(S.owned).length || (pullsNow !== seen && onDex)) || (Number((light && light.stats && light.stats.collected) || 0) > Object.keys(S.owned || {}).length); /* patch171 自愈 */
       if (needFull) {
         /* 先把本地有的卡推给服务端，再拉回来：这样别的设备登同一个号，图鉴和这边一致 */
         try { await pushLocalOwned(); } catch (e) { /* 同步失败不影响登录 */ }
